@@ -1,0 +1,1931 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kalender</title>
+<style>
+  :root[data-theme="dark"] {
+    --bg-main: #0f172a;
+    --card-bg: #1e293b;
+    --card-border: #334155;
+    --text-primary: #f8fafc;
+    --text-muted: #94a3b8;
+    --accent: #3b82f6;
+    --panel: rgba(30,41,59,.65); --inset: rgba(15,23,42,.5); --field-bg: rgba(15,23,42,.6);
+    --ferien-bg: rgba(234,179,8,.14); --today: #22c55e; --bday: #e6b422; --bday-special: #ffffff;
+  }
+
+  :root[data-theme="light"] {
+    --bg-main: #f1f5f9;
+    --card-bg: #ffffff;
+    --card-border: #cbd5e1;
+    --text-primary: #0f172a;
+    --text-muted: #64748b;
+    --accent: #2563eb;
+    --panel: rgba(255,255,255,.85); --inset: #f1f5f9; --field-bg: #ffffff;
+    --ferien-bg: rgba(234,179,8,.25); --today: #16a34a; --bday: #d4a017; --bday-special: #475569;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+  body { background-color: var(--bg-main); color: var(--text-primary); padding: 20px; min-height: 100vh; transition: background 0.3s, color 0.3s; }
+
+  /* Dunkler Scrollbalken */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--field-bg);
+    border-radius: 8px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.25);
+    border-radius: 8px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(148, 163, 184, 0.45);
+  }
+
+  .app-header { max-width: 1400px; margin: 0 auto 20px auto; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+  h1 { font-size: 1.5rem; font-weight: 600; }
+  
+  .header-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+  .search-box { position: relative; }
+  .search-box input { width: 180px; padding: 6px 10px; border-radius: 6px; }
+
+  .layout-grid { display: grid; grid-template-columns: 340px 1fr; gap: 20px; max-width: 1400px; margin: 0 auto; align-items: start; }
+  @media (max-width: 950px) { .layout-grid { grid-template-columns: 1fr; } }
+
+  .sidebar { 
+    background: var(--panel); 
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--card-border); 
+    border-radius: 16px; 
+    padding: 20px; 
+    display: flex; 
+    flex-direction: column; 
+    gap: 18px; 
+    max-height: calc(100vh - 100px); 
+    overflow-y: auto; 
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 8px 10px -6px rgba(0, 0, 0, 0.2);
+  }
+
+  .section-title { font-size: 0.95rem; font-weight: 600; margin-bottom: 8px; color: var(--accent); }
+
+  .palette-list { display: flex; flex-direction: column; gap: 6px; }
+  .palette-item { display: flex; align-items: center; gap: 6px; background: var(--inset); padding: 6px 10px; border-radius: 8px; border: 1px solid var(--card-border); }
+  .color-dot { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; }
+  .palette-input { background: transparent; border: none; color: var(--text-primary); width: 100%; font-size: 0.85rem; outline: none; }
+  .filter-checkbox { cursor: pointer; }
+  .focus-btn { cursor: pointer; font-size: 0.8rem; opacity: 0.6; }
+  .focus-btn.active { opacity: 1; filter: drop-shadow(0 0 4px var(--accent)); }
+
+  .control-box { 
+    background: var(--inset); 
+    padding: 14px; 
+    border-radius: 12px; 
+    border: 1px solid var(--card-border); 
+    display: flex; 
+    flex-direction: column; 
+    gap: 10px; 
+    box-shadow: inset 0 1px 1px var(--card-border);
+  }
+
+  select, input[type="number"], input[type="date"], input[type="text"], input[type="time"], textarea, button { 
+    background: var(--field-bg); 
+    color: var(--text-primary); 
+    border: 1px solid var(--card-border); 
+    padding: 8px 12px; 
+    border-radius: 8px; 
+    font-size: 0.85rem; 
+    outline: none; 
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  
+  select:focus, input:focus, textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
+  }
+
+  button { background: var(--accent); color: white; border: none; font-weight: 600; cursor: pointer; transition: opacity 0.2s; }
+  button:hover { opacity: 0.9; }
+
+  .calendar-container { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+  .month-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+  .view-selector { display: flex; gap: 4px; background: var(--bg-main); padding: 3px; border-radius: 8px; border: 1px solid var(--card-border); }
+  .view-btn { background: transparent; color: var(--text-muted); border: none; padding: 4px 10px; border-radius: 6px; font-size: 0.8rem; }
+  .view-btn.active { background: var(--accent); color: white; }
+
+  .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .weekday-label { text-align: center; font-size: 0.75rem; font-weight: 600; color: var(--text-muted); padding: 4px; }
+  
+  .day-cell { 
+    background: var(--bg-main); 
+    border: 1px solid var(--card-border); 
+    border-radius: 8px; 
+    min-height: 85px; 
+    padding: 6px; 
+    display: flex; 
+    flex-direction: column; 
+    gap: 4px; 
+    cursor: pointer; 
+    transition: transform 0.2s, box-shadow 0.2s, opacity 0.2s; 
+    position: relative; 
+    user-select: none; 
+  }
+
+  .day-cell:hover {
+    transform: scale(1.03) translateY(-2px);
+    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.4);
+    border-color: var(--accent) !important;
+    z-index: 10;
+  }
+
+  .day-cell.dimmed { opacity: 0.25; }
+  .day-cell.empty { background: transparent; border: none; cursor: default; transform: none; box-shadow: none; }
+      .day-cell.is-frei { background-color: rgb(16, 37, 83) !important; }
+
+  .day-header { display: flex; justify-content: space-between; align-items: center; }
+  .day-number { font-size: 0.85rem; font-weight: 700; color: var(--text-primary); }
+  .day-number.feiertag { color: #ef4444 !important; }
+  .day-cell.is-ferien, .year-day-cell.is-ferien { background: var(--ferien-bg); }
+  .day-number.feiertag-ferien { color: #ef4444 !important; }
+
+  .bday-dots { display: flex; gap: 3px; align-items: center; }
+  .bday-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; box-shadow: 0 0 2px rgba(0,0,0,0.5); }
+  .note-indicator { font-size: 0.7rem; }
+
+  .task-badges { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; max-height: 55px; }
+  .badge { font-size: 0.65rem; padding: 2px 4px; border-radius: 3px; color: #fff; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .year-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  @media(max-width: 768px) { .year-grid { grid-template-columns: 1fr; } }
+  .year-month-box { background: var(--bg-main); border: 1px solid var(--card-border); border-radius: 8px; padding: 8px; }
+  .year-month-title { font-size: 0.85rem; font-weight: bold; margin-bottom: 6px; text-align: center; color: var(--accent); cursor: pointer; }
+  .year-month-mini-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; font-size: 0.65rem; text-align: center; }
+
+  .year-day-cell {
+    padding: 3px 0;
+    border-radius: 4px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 28px;
+    position: relative;
+  }
+  .year-day-cell:hover { background: rgba(59, 130, 246, 0.2); }
+  .year-day-cell.is-samstag { color: #a855f7; font-weight: bold; }
+  .year-day-cell.is-sonntag, .year-day-cell.is-feiertag-cell { color: #ef4444; font-weight: bold; }
+  .year-day-cell.is-frei { background-color: rgb(16, 37, 83) !important; }
+
+  .dow-checkboxes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; font-size: 0.75rem; margin-top: 4px; }
+  .dow-checkboxes label { display: flex; align-items: center; gap: 2px; cursor: pointer; }
+
+  .modal-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.6); display: none; justify-content: center; align-items: center; z-index: 100; }
+  .modal-overlay.active { display: flex; }
+  .modal { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px; width: 90%; max-width: 480px; padding: 20px; display: flex; flex-direction: column; gap: 14px; max-height: 90vh; overflow-y: auto; }
+  
+  .frei-toggle-box { background: rgb(16, 37, 83); padding: 8px 12px; border-radius: 6px; display: flex; align-items: center; gap: 8px; color: #fff; font-weight: 600; font-size: 0.85rem; cursor: pointer; border: 1px solid #3b82f6; }
+
+  @media print {
+    body { background: white; color: black; padding: 0; }
+    .app-header, .sidebar, .month-nav, .view-selector, .header-actions { display: none !important; }
+    .layout-grid { display: block; }
+    .calendar-container { border: none; padding: 0; }
+    .day-cell { border: 1px solid #ccc !important; min-height: 100px; color: black !important; background: white !important; }
+    .badge { border: 1px solid #000; color: #000 !important; background: transparent !important; }
+  }
+.day-cell.is-today, .year-day-cell.is-today { outline: 3px solid var(--today); outline-offset: -3px; }
+  .calendar-grid.with-kw { grid-template-columns: 30px repeat(7, 1fr); }
+  .kw-cell { display: flex; align-items: center; justify-content: center; font-size: .7rem; color: var(--text-muted); font-weight: 600; }
+  #searchResults { display: none; position: absolute; top: 100%; left: 0; min-width: 260px; max-height: 300px; overflow: auto; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 8px; z-index: 50; }
+  #searchResults div { padding: 6px 10px; font-size: .8rem; cursor: pointer; }
+  #searchResults div:hover { background: var(--inset); }
+  .more { position: relative; }
+  .more summary { list-style: none; cursor: pointer; background: var(--accent); color: #fff; padding: 8px 12px; border-radius: 8px; font-weight: 600; font-size: .85rem; }
+  .more .panel { position: absolute; right: 0; top: 110%; display: flex; flex-direction: column; gap: 6px; background: var(--card-bg); border: 1px solid var(--card-border); padding: 8px; border-radius: 10px; z-index: 50; min-width: 170px; }
+  .menu-btn { display: none; }
+  .paint-btn { cursor: pointer; font-size: .8rem; opacity: .5; }
+  .paint-btn.active { opacity: 1; filter: drop-shadow(0 0 4px var(--today)); }
+  button:focus-visible, .day-cell:focus-visible, .year-day-cell:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (max-width: 950px) { .menu-btn { display: inline-block; } .sidebar { display: none; max-height: none; } .sidebar.open { display: flex; } }
+  @media (max-width: 600px) { body { padding: 8px; } .calendar-container { padding: 10px; } .calendar-grid { gap: 3px; } .day-cell { min-height: 58px; padding: 3px; } .badge { font-size: 0; height: 6px; padding: 0; } .task-badges { max-height: none; } .app-header h1 { font-size: 1.1rem; } }
+  @media print {
+    :root[data-theme] { --bg-main: #fff; --card-bg: #fff; --card-border: #ccc; --text-primary: #000; --text-muted: #444; --bday: #b8860b; --bday-special: #333; }
+    .day-cell.is-frei { background: #dbeafe !important; }
+    .day-cell.is-ferien { background: #fef3c7 !important; }
+    .day-cell.is-today { outline: none; }
+    .day-number { color: #000; }
+  }
+.swatches { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+  .sw { aspect-ratio: 1; padding: 0; border-radius: 6px; border: 2px solid transparent; }
+  .sw.sel { border-color: var(--text-primary); }
+  .color-btn { flex-shrink: 0; width: 36px; height: 36px; padding: 0; border-radius: 8px; border: 2px solid var(--card-border); }
+  .rgb-row { display: grid; grid-template-columns: 16px 1fr; gap: 6px; align-items: center; font-size: .8rem; }
+.day-number.sa { color: #a855f7; font-weight: 800; }
+  .day-number.so, .day-number.feiertag, .day-number.feiertag-ferien { color: #ef4444; font-weight: 800; }
+  .day-cell.has-bday { border: 2px dashed var(--bday) !important; }
+  .day-cell.bday-special { border: 2px dashed var(--bday-special) !important; }
+  .year-day-cell.has-bday { border: 1px dashed var(--bday); }
+  .year-day-cell.bday-special { border: 1px dashed var(--bday-special); }
+.day-cell.has-bday-and-jahrestag, .year-day-cell.has-bday-and-jahrestag { position: relative; }
+  .day-cell.has-bday-and-jahrestag { border: 2px dashed var(--bday) !important; }
+  .year-day-cell.has-bday-and-jahrestag { border: 1px dashed var(--bday); }
+  .has-bday-and-jahrestag::after { content: ''; position: absolute; inset: 3px; border: 1px dashed var(--bday-special); border-radius: 5px; pointer-events: none; }
+  .gd-marks { display: flex; gap: 4px; align-items: center; }
+  .gd { width: 7px; height: 7px; transform: rotate(45deg); display: inline-block; }
+  .year-day-cell .gd { width: 4px; height: 4px; }
+.more .panel { max-height: 70vh; overflow: auto; }
+.day-cell.season-silvester, .year-day-cell.season-silvester { background-image: linear-gradient(135deg,rgba(250,204,21,.25),rgba(99,102,241,.25)); }
+  .day-cell.season-weihnachten, .year-day-cell.season-weihnachten { background-image: linear-gradient(135deg,rgba(220,38,38,.24),rgba(22,163,74,.24)); }
+  .day-cell.season-nikolaus, .year-day-cell.season-nikolaus { background-image: linear-gradient(135deg,rgba(220,38,38,.26),rgba(255,255,255,.10)); }
+  .day-cell.season-halloween, .year-day-cell.season-halloween { background-image: linear-gradient(135deg,rgba(249,115,22,.28),rgba(126,34,206,.24)); }
+  .day-cell.season-ostern, .year-day-cell.season-ostern { background-image: linear-gradient(135deg,rgba(250,204,21,.24),rgba(132,204,22,.24)); }
+  .day-cell.season-valentin, .year-day-cell.season-valentin { background-image: linear-gradient(135deg,rgba(236,72,153,.26),rgba(244,63,94,.18)); }
+  .day-cell.season-fasching, .year-day-cell.season-fasching { background-image: linear-gradient(135deg,rgba(236,72,153,.24),rgba(250,204,21,.24),rgba(59,130,246,.24)); }
+  body[data-season="silvester"]:not(.no-fx) .app-header { background-image: linear-gradient(90deg,rgba(250,204,21,.28),rgba(99,102,241,.28)); border-radius: 12px; }
+  body[data-season="weihnachten"]:not(.no-fx) .app-header { background-image: linear-gradient(90deg,rgba(220,38,38,.30),rgba(22,163,74,.30)); border-radius: 12px; }
+  body[data-season="nikolaus"]:not(.no-fx) .app-header { background-image: linear-gradient(90deg,rgba(220,38,38,.32),rgba(255,255,255,.08)); border-radius: 12px; }
+  body[data-season="halloween"]:not(.no-fx) .app-header { background-image: linear-gradient(90deg,rgba(249,115,22,.32),rgba(126,34,206,.28)); border-radius: 12px; }
+  body[data-season="ostern"]:not(.no-fx) .app-header { background-image: linear-gradient(90deg,rgba(250,204,21,.28),rgba(132,204,22,.28)); border-radius: 12px; }
+  body[data-season="valentin"]:not(.no-fx) .app-header { background-image: linear-gradient(90deg,rgba(236,72,153,.30),rgba(244,63,94,.20)); border-radius: 12px; }
+  body[data-season="fasching"]:not(.no-fx) .app-header { background-image: linear-gradient(90deg,rgba(236,72,153,.28),rgba(250,204,21,.28)); border-radius: 12px; }
+  .deco { font-size: .9rem; line-height: 1; }
+  .year-day-cell .deco { font-size: .55rem; }
+    .day-cell.bday-fx { position: relative; box-shadow: 0 0 10px rgba(230,180,34,.35); animation: bdayGlow 3s ease-in-out infinite; }
+  .day-cell.bday-special.bday-fx, .day-cell.has-bday-and-jahrestag.bday-fx { box-shadow: 0 0 12px var(--bday-special); }
+  @keyframes bdayGlow { 50% { box-shadow: 0 0 16px rgba(230,180,34,.6); } }
+  @media (prefers-reduced-motion: reduce) { .day-cell.bday-fx { animation: none; } }
+  body.no-fx .deco { display: none; }
+  body.no-fx [class*="season-"] { background-image: none !important; }
+  body.no-fx .day-cell.bday-fx { animation: none; box-shadow: none; }
+  @media print { .deco { display: none; } .day-cell.bday-fx { animation: none; box-shadow: none; } }
+body[data-season="silvester"]:not(.no-fx) { --accent: rgb(217,119,6); --card-border: rgba(217,119,6,.28); background-image: radial-gradient(circle at 12% 0%, rgba(250,204,21,.24), transparent 42%), radial-gradient(circle at 92% 100%, rgba(99,102,241,.22), transparent 42%); background-attachment: fixed; }
+  body[data-season="weihnachten"]:not(.no-fx) { --accent: rgb(220,38,38); --card-border: rgba(220,38,38,.28); background-image: radial-gradient(circle at 12% 0%, rgba(220,38,38,.24), transparent 42%), radial-gradient(circle at 92% 100%, rgba(22,163,74,.22), transparent 42%); background-attachment: fixed; }
+  body[data-season="nikolaus"]:not(.no-fx) { --accent: rgb(185,28,28); --card-border: rgba(185,28,28,.28); background-image: radial-gradient(circle at 12% 0%, rgba(220,38,38,.24), transparent 42%), radial-gradient(circle at 92% 100%, rgba(255,255,255,.22), transparent 42%); background-attachment: fixed; }
+  body[data-season="halloween"]:not(.no-fx) { --accent: rgb(234,88,12); --card-border: rgba(234,88,12,.28); background-image: radial-gradient(circle at 12% 0%, rgba(249,115,22,.24), transparent 42%), radial-gradient(circle at 92% 100%, rgba(126,34,206,.22), transparent 42%); background-attachment: fixed; }
+  body[data-season="ostern"]:not(.no-fx) { --accent: rgb(101,163,13); --card-border: rgba(101,163,13,.28); background-image: radial-gradient(circle at 12% 0%, rgba(250,204,21,.24), transparent 42%), radial-gradient(circle at 92% 100%, rgba(132,204,22,.22), transparent 42%); background-attachment: fixed; }
+  body[data-season="valentin"]:not(.no-fx) { --accent: rgb(219,39,119); --card-border: rgba(219,39,119,.28); background-image: radial-gradient(circle at 12% 0%, rgba(236,72,153,.24), transparent 42%), radial-gradient(circle at 92% 100%, rgba(244,63,94,.22), transparent 42%); background-attachment: fixed; }
+  body[data-season="fasching"]:not(.no-fx) { --accent: rgb(147,51,234); --card-border: rgba(147,51,234,.28); background-image: radial-gradient(circle at 12% 0%, rgba(236,72,153,.24), transparent 42%), radial-gradient(circle at 92% 100%, rgba(59,130,246,.22), transparent 42%); background-attachment: fixed; }
+  body[data-season="geburtstag"]:not(.no-fx) { --accent: rgb(202,138,4); --card-border: rgba(202,138,4,.28); background-image: radial-gradient(circle at 12% 0%, rgba(250,204,21,.24), transparent 42%), radial-gradient(circle at 92% 100%, rgba(236,72,153,.22), transparent 42%); background-attachment: fixed; }
+  body[data-season="jahrestag"]:not(.no-fx) { --accent: rgb(100,116,139); --card-border: rgba(100,116,139,.28); background-image: radial-gradient(circle at 12% 0%, rgba(148,163,184,.24), transparent 42%), radial-gradient(circle at 92% 100%, rgba(255,255,255,.22), transparent 42%); background-attachment: fixed; }
+  body[data-season="geburtstag"]:not(.no-fx) .app-header { background-image: linear-gradient(90deg,rgba(250,204,21,.30),rgba(236,72,153,.22)); border-radius: 12px; }
+  body[data-season="jahrestag"]:not(.no-fx) .app-header { background-image: linear-gradient(90deg,rgba(148,163,184,.30),rgba(255,255,255,.10)); border-radius: 12px; }
+  #fxLayer { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
+  #fxLayer span { position: absolute; top: -6vh; opacity: .55; animation: fxFall linear infinite; }
+  @keyframes fxFall { to { transform: translateY(112vh) rotate(360deg); } }
+  .app-header h1::after { content: attr(data-icon) " " attr(data-greet); font-size: .6em; font-weight: 500; }
+  @media (max-width: 600px) { .app-header h1::after { content: attr(data-icon); } }
+  body.no-fx #fxLayer { display: none; }
+  @media print { #fxLayer { display: none; } body[data-season] { background-image: none !important; } }
+.before-start { opacity: 0.28; pointer-events: none; background-image: none !important; box-shadow: none !important; animation: none !important; }
+  .before-start .deco, .before-start .gd-marks, .before-start .task-badges { display: none; }
+</style>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><meta name="theme-color" content="#0f172a">
+</head>
+<body>
+
+<div class="app-header">
+  <h1>Kalender</h1>
+  <div class="header-actions">
+    <button class="menu-btn" id="btnMenu" title="Menü">☰</button>
+    <div class="search-box"><input type="text" id="searchInput" placeholder="🔍 Suchen..."><div id="searchResults"></div></div>
+    <button id="btnToday" title="Heute">🎯</button>
+    <button id="themeToggle" title="Hell/Dunkel">🌓</button>
+    <button id="btnStats" title="Statistik">📊</button>
+    <button id="btnUndo" title="Rückgängig (Strg+Z)">↩️</button>
+    <details class="more"><summary>⋯</summary><div class="panel">
+      <button id="btnPrint">🖨️ Drucken</button><button id="btnExportIcs">📅 iCal Export</button>
+      <button id="btnRemind">🔔 Erinnerungen</button><button id="btnImportIcs">📥 .ics importieren</button><button id="btnRestore">🛟 Sicherung</button><button id="btnFx">✨ Design</button><button id="btnBridge">🌉 Brückentage</button><button id="btnGd">◆ Gedenktage</button><button id="btnKeys">⌨️ Tastenkürzel</button><button id="btnExport">💾 Export</button><button id="btnImport">📥 Import</button>
+    </div></details>
+    <input type="file" id="fileInput" style="display:none" accept=".json">
+    <input type="file" id="icsInput" style="display:none" accept=".ics,text/calendar">
+  </div>
+</div>
+
+<div class="layout-grid">
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <!-- Countdown Box -->
+    <div class="control-box" style="border: 1px solid rgba(59, 130, 246, 0.4);">
+      <div class="section-title">⏳ Nächstes Ereignis</div>
+      <div id="countdownBox" style="font-size:0.85rem; font-weight:600;">Keine anstehenden Termine</div>
+    </div>
+
+    <div>
+      <div class="section-title" style="display:flex;justify-content:space-between;align-items:center;">1. Kategorien & Filter <button id="btnAddCat" title="Neue Kategorie" style="padding:2px 12px;">＋</button></div>
+      <p style="font-size:0.75rem; color:var(--text-muted); margin-bottom:8px;">Häkchen = Sichtbar | 👁️ = Focus | 🖌️ = Malen | Punkt = Farbe ändern</p>
+      <div class="palette-list" id="paletteList"></div>
+    </div>
+
+    <!-- Geburtstage -->
+    <div class="control-box">
+      <div class="section-title" id="bdayFormTitle">🎂 Geburtstag eintragen</div>
+      <input type="text" id="bdayName" placeholder="Name (z.B. Mama)">
+      <div style="display:flex; gap:6px;">
+        <input type="number" id="bdayDay" placeholder="Tag" min="1" max="31" style="width:60px;">
+        <select id="bdayMonth" style="flex:1;">
+          <option value="1">Jan [1]</option>
+          <option value="2">Feb [2]</option>
+          <option value="3">Mär [3]</option>
+          <option value="4">Apr [4]</option>
+          <option value="5">Mai [5]</option>
+          <option value="6">Jun [6]</option>
+          <option value="7">Jul [7]</option>
+          <option value="8">Aug [8]</option>
+          <option value="9">Sep [9]</option>
+          <option value="10">Okt [10]</option>
+          <option value="11">Nov [11]</option>
+          <option value="12">Dez [12]</option>
+        </select>
+        <input type="number" id="bdayYear" placeholder="Jahr (opt)" style="width:80px;" min="1900" max="2100">
+        <input type="hidden" id="bdayColor" value="#e6b422">
+      </div>
+      <div style="display:flex; gap:6px;">
+        <button id="btnAddBday" style="flex:1;">Geburtstag speichern</button>
+        <button id="btnCancelEditBday" style="display:none; background:#ef4444; width:80px;">Abbrechen</button>
+      </div>
+      <div id="bdayList" style="font-size:0.75rem; max-height:120px; overflow-y:auto; display:flex; flex-direction:column; gap:4px; margin-top:4px;"></div>
+    </div>
+
+    <!-- Rhythmus -->
+    <div class="control-box">
+      <div class="section-title">2. Individueller Rhythmus</div>
+      <label style="font-size:0.75rem;">Aufgabe:</label>
+      <select id="rhythmusTaskSelect"></select>
+
+      <label style="font-size:0.75rem;">Muster / Typ:</label>
+      <select id="rhythmusType">
+        <option value="dow">Bestimmte Wochentage (z.B. Mo, Mi, Fr)</option>
+        <option value="interval">Alle X Tage (z.B. alle 2 Tage)</option>
+        <option value="shift">Schicht (X Tage aktiv / Y Tage frei)</option>
+        <option value="month">Ganzer aktueller Monat</option>
+      </select>
+
+      <div id="typeDowOpts">
+        <label style="font-size:0.75rem;">An welchen Tagen?</label>
+        <div class="dow-checkboxes">
+          <label><input type="checkbox" class="dow-chk" value="1" checked>Mo</label>
+          <label><input type="checkbox" class="dow-chk" value="2">Di</label>
+          <label><input type="checkbox" class="dow-chk" value="3">Mi</label>
+          <label><input type="checkbox" class="dow-chk" value="4">Do</label>
+          <label><input type="checkbox" class="dow-chk" value="5">Fr</label>
+          <label><input type="checkbox" class="dow-chk" value="6">Sa</label>
+          <label><input type="checkbox" class="dow-chk" value="0">So</label>
+        </div>
+      </div>
+
+      <div id="typeIntervalOpts" style="display:none;">
+        <label style="font-size:0.75rem;">Alle wie viel Tage?</label>
+        <input type="number" id="intervalDays" value="2" min="1">
+      </div>
+
+      <div id="typeShiftOpts" style="display:none;">
+        <label style="font-size:0.75rem;">Tage Aktiv / Tage Frei:</label>
+        <div style="display:flex; gap:5px;">
+          <input type="number" id="shiftActive" value="4" min="1" placeholder="Aktiv">
+          <input type="number" id="shiftFree" value="2" min="1" placeholder="Frei">
+        </div>
+      </div>
+
+      <div id="dateRangeBox">
+        <label style="font-size:0.75rem;">Ab Datum:</label>
+        <input type="date" id="rhythmusStart">
+        <label style="font-size:0.75rem; display:flex; gap:6px; align-items:center; cursor:pointer;"><input type="checkbox" id="rhythmusLimit"> Mit Enddatum (sonst 3 Jahre)</label>
+        <input type="date" id="rhythmusEnd" style="display:none;">
+      </div>
+
+      <div style="display:flex; gap:6px; margin-top:6px;">
+        <button id="btnApplyRhythmus" style="flex:1;">Eintragen</button>
+        <button id="btnRemoveRhythmus" style="background:#ef4444; flex:1;">Entfernen</button>
+      </div>
+    </div>
+
+    <!-- Frei -->
+    <div class="control-box" style="border: 1px solid rgba(59, 130, 246, 0.4);">
+      <div class="section-title" style="color: #60a5fa;">3. Frei</div>
+      <label style="font-size:0.75rem;">Von:</label>
+      <input type="date" id="freiStart" value="2026-10-01">
+      <label style="font-size:0.75rem;">Bis:</label>
+      <input type="date" id="freiEnd" value="2026-10-07">
+      <input type="text" id="freiName" placeholder="Name (optional), z. B. Urlaub Italien" style="margin-top:4px;">
+      <button id="btnAddFreiRange" style="background: rgb(16, 37, 83); border: 1px solid #3b82f6; margin-top:4px;">Frei-Zeitraum hinzufügen</button>
+      <div id="freiRangesList" style="font-size:0.75rem; max-height:100px; overflow-y:auto; display:flex; flex-direction:column; gap:4px; margin-top:6px;"></div>
+    </div>
+  </div>
+
+  <!-- Kalender Container -->
+  <div class="calendar-container">
+    <div class="month-header">
+      <div style="display:flex; gap:8px; align-items:center;">
+        <select id="monthSelect"></select>
+        <select id="weekSelect" style="display:none;"></select>
+        <select id="yearSelect"></select>
+      </div>
+
+      <div class="view-selector">
+        <button class="view-btn active" id="viewMonth">Monat</button>
+        <button class="view-btn" id="viewWeek">Woche</button>
+        <button class="view-btn" id="viewYear">Jahr</button>
+      </div>
+
+      <div class="month-nav">
+        <button id="btnPrevMonth">◀</button>
+        <button id="btnNextMonth">▶</button>
+      </div>
+    </div>
+
+    <div id="mainCalendarView"></div>
+  </div>
+</div>
+
+<!-- Modal für Tage -->
+<div class="modal-overlay" id="dayModal">
+  <div class="modal" role="dialog" aria-modal="true">
+    <h3 id="modalDateTitle">Tag bearbeiten</h3>
+    <div id="modalFeiertagInfo" style="font-size:0.85rem; font-weight:bold; color:#ef4444;"></div>
+    <div id="modalFerienInfo" style="font-size:0.85rem; font-weight:bold; color:#eab308;"></div>
+    <div id="modalBdayInfo" style="font-size:0.85rem; font-weight:600; color:var(--bday); display:flex; flex-direction:column; gap:2px;"></div>
+    <div id="modalGdInfo" style="font-size:0.85rem; font-weight:600; display:flex; flex-direction:column; gap:2px;"></div>
+    
+    <label class="frei-toggle-box">
+      <input type="checkbox" id="modalFreiCheckbox" style="cursor:pointer; width:16px; height:16px;">
+      <span>Frei</span>
+    </label>
+
+    <div style="display:flex; flex-direction:column; gap:4px;">
+      <label style="font-size:0.8rem; font-weight:600;">📝 Notizen / Details:</label>
+      <textarea id="modalNoteText" rows="3" placeholder="Notizen für diesen Tag eintragen..."></textarea>
+    </div>
+
+    <div style="font-size:0.8rem; font-weight:600; margin-top:4px;">Aufgaben & Uhrzeiten:</div>
+    <div id="modalTaskList" style="display:flex; flex-direction:column; gap:8px; max-height:220px; overflow-y:auto;"></div>
+
+    <button id="btnCloseModal">Fertig</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="colorModal" style="z-index:110">
+  <div class="modal" role="dialog" aria-modal="true">
+    <h3 id="cmTitle">Neue Kategorie</h3>
+    <input type="text" id="cmName" placeholder="Name">
+    <div id="cmSwatches" class="swatches"></div>
+    <div class="rgb-row"><b style="color:#ef4444">R</b><input type="range" id="cmR" min="0" max="255"><b style="color:#22c55e">G</b><input type="range" id="cmG" min="0" max="255"><b style="color:#3b82f6">B</b><input type="range" id="cmB" min="0" max="255"></div>
+    <div style="display:flex;gap:10px;align-items:center;"><div id="cmPreview" style="width:40px;height:40px;border-radius:8px;border:1px solid var(--card-border);"></div><code id="cmHex"></code></div>
+    <div style="display:flex;gap:6px;"><button id="cmOk" style="flex:1;">Übernehmen</button><button id="cmCancel" style="flex:1;background:#64748b;">Abbrechen</button></div>
+  </div>
+</div>
+<div class="modal-overlay" id="keysModal">
+  <div class="modal" role="dialog" aria-modal="true">
+    <h3>⌨️ Tastenkürzel</h3>
+    <p style="font-size:.75rem;color:var(--text-muted);">Zum Ändern auf die Taste klicken und dann die neue Taste drücken. Doppelt belegte Tasten werden getauscht.</p>
+    <div id="keysList" style="display:flex;flex-direction:column;gap:6px;"></div>
+    <div style="font-size:.78rem;color:var(--text-muted);line-height:1.6;">Fest: <b>Strg+Z</b> Rückgängig · <b>Esc</b> Dialog schließen / Malen beenden · <b>Enter</b> auf einem Tag öffnet ihn · <b>Tab</b> springt durch die Tage</div>
+    <div style="display:flex;gap:6px;"><button id="keysReset" style="flex:1;background:#64748b;">Zurücksetzen</button><button id="keysClose" style="flex:1;">Fertig</button></div>
+  </div>
+</div>
+
+<!-- Modal für Statistik -->
+<div class="modal-overlay" id="bridgeModal">
+  <div class="modal" role="dialog" aria-modal="true">
+    <h3>🌉 Brückentage & Urlaub</h3>
+    <div style="display:flex;gap:8px;align-items:center;font-size:.85rem;">Jahr <input type="number" id="brYear" style="width:80px;"> Urlaubstage <input type="number" id="brQuota" style="width:70px;"></div>
+    <div id="brSummary" style="font-size:.9rem;font-weight:600;"></div>
+    <div id="brList" style="display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto;"></div>
+    <button id="brClose">Fertig</button>
+  </div>
+</div>
+<div class="modal-overlay" id="statsModal">
+  <div class="modal" role="dialog" aria-modal="true">
+    <h3>Jahres-Statistik (<span id="statsYear"></span>)</h3>
+    <div class="stats-list" id="statsList"></div>
+    <button id="btnCloseStats">Schließen</button>
+  </div>
+</div>
+
+<script>
+  const DEFAULT_COLORS = [
+    '#ef4444', '#f97316', '#f59e0b', '#eab308', '#84cc16',
+    '#22c55e', '#10b981', '#14b8a6', '#06b6d4', '#0ea5e9',
+    '#3b82f6', '#6366f1', '#8b5cf6', '#a855f7', '#d946ef',
+    '#ec4899', '#f43f5e', '#64748b', '#78350f', '#0284c7'
+  ];
+
+  const jp = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+  let COLORS = (() => { try { return jp('cal_pro_colors'); } catch (e) { return null; } })() || DEFAULT_COLORS.slice();
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const isLeap = y => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  const bdayOn = (b, d, m, y) => b.month === m && (b.day === 29 && b.month === 2 && !isLeap(y) ? 28 : b.day) === d;
+  const mondayOf = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
+  const isoWeek = d => { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7)); return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7); };
+  function showBridges() {
+    const $ = id => document.getElementById(id);
+    const y = +$('brYear').value || currentYear, quota = +localStorage.getItem('cal_pro_urlaub') || 30;
+    $('brYear').value = y; $('brQuota').value = quota;
+    const at = (dt, o) => new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + o);
+    const ft = dt => getFeiertagName(dt.getDate(), dt.getMonth() + 1, dt.getFullYear());
+    const work = dt => dt.getDay() % 6 !== 0 && !ft(dt);
+    let used = 0;
+    Object.keys(freiData).forEach(k => { if (k.startsWith(y + '-')) { const [a, b, c] = k.split('-').map(Number); if (work(new Date(a, b - 1, c))) used++; } });
+    $('brSummary').textContent = `Urlaubskonto ${y}: ${used} von ${quota} Tagen genommen, ${quota - used} übrig (gezählt: Frei-Tage Mo–Fr ohne Feiertage).`;
+    const list = $('brList'); list.innerHTML = '';
+    const wd = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'], fmt = dt => `${wd[dt.getDay()]} ${String(dt.getDate()).padStart(2, '0')}.${String(dt.getMonth() + 1).padStart(2, '0')}.`;
+    for (let dt = new Date(y, 0, 1); dt.getFullYear() === y; dt = at(dt, 1)) {
+      const name = ft(dt), dw = dt.getDay();
+      if (!name || dw < 2 || dw > 4 || dt < START) continue;
+      (dw === 2 ? [[-1]] : dw === 4 ? [[1]] : [[-2, -1], [1, 2]]).forEach(o => {
+        const days = o.map(x => at(dt, x)); if (!days.every(work)) return;
+        const keys = days.map(formatDateKey), set = new Set(keys);
+        const off = x => x.getDay() % 6 === 0 || ft(x) || freiData[formatDateKey(x)] || set.has(formatDateKey(x));
+        let a = 0, b = 0; while (off(at(dt, a - 1))) a--; while (off(at(dt, b + 1))) b++;
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.82rem;background:var(--inset);padding:6px 8px;border-radius:8px;';
+        const t = document.createElement('span');
+        t.textContent = `${fmt(dt)} ${name}: ${days.map(fmt).join(' + ')} nehmen = ${days.length} Urlaubstag${days.length > 1 ? 'e' : ''} → ${b - a + 1} Tage frei (${fmt(at(dt, a))} – ${fmt(at(dt, b))})`;
+        const done = keys.every(k => freiData[k]), btn = document.createElement('button');
+        btn.textContent = done ? '✓' : 'Eintragen'; btn.disabled = done; btn.style.padding = '4px 8px';
+        btn.onclick = () => { pushUndo(); keys.forEach(k => freiData[k] = true); saveData(); renderMainView(); showBridges(); };
+        row.append(t, btn); list.appendChild(row);
+      });
+    }
+    if (!list.children.length) list.textContent = 'Keine Brückentage in diesem Jahr.';
+    $('bridgeModal').classList.add('active');
+  }
+  let showGd = localStorage.getItem('cal_pro_gd') !== '0';
+  const GC = { de: '#b8805a', ki: '#3b82f6', we: '#10b981', fr: '#f97316' };
+  const GEDENKTAGE = [
+    [27,1,'Gedenktag für die Opfer des Nationalsozialismus','de'],[23,5,'Verkündung des Grundgesetzes (1949)','de'],[17,6,'Volksaufstand in der DDR (1953)','de'],
+    [20,7,'Attentat vom 20. Juli 1944','de'],[1,9,'Antikriegstag (Beginn des 2. Weltkriegs 1939)','de'],[9,11,'Mauerfall (1989) und Reichspogromnacht (1938)','de'],
+    [2,2,'Mariä Lichtmess','ki'],[14,2,'Valentinstag','ki'],[31,10,'Reformationstag','ki'],[2,11,'Allerseelen','ki'],[11,11,'Martinstag','ki'],
+    [6,12,'Nikolaustag','ki'],[24,12,'Heiligabend','ki'],[31,12,'Silvester','ki'],
+    [8,3,'Internationaler Frauentag','we'],[8,5,'Tag der Befreiung (Ende des 2. Weltkriegs in Europa 1945)','we'],[9,5,'Europatag','we'],[5,6,'Weltumwelttag','we'],
+    [20,9,'Weltkindertag','we'],[21,9,'Internationaler Tag des Friedens','we'],[24,10,'Tag der Vereinten Nationen','we'],[10,12,'Tag der Menschenrechte','we'],
+    [2,7,'Tag der Franken (Gedenkdatum 2. Juli 1500, gefeiert am 1. Sonntag im Juli)','fr'],[16,7,'Ersterwähnung Nürnbergs (1050)','fr'],
+    [1,11,'Gründung des Bistums Bamberg (1007)','fr'],[8,11,'Ausrufung des Freistaats Bayern (1918)','fr'],
+    [1,12,'Volksentscheid zur Bayerischen Verfassung (1946)','fr'],[4,12,'Barbaratag','fr'],[8,12,'Bayerische Verfassung tritt in Kraft (1946)','fr']
+  ].map(([day, month, name, c]) => ({ day, month, name, color: GC[c] }));
+  let paintCat = null, undoStack = [];
+  const snap = () => JSON.stringify({ taskNames, COLORS, taskFilters, calendarData, taskTimes, dayNotes, freiData, freiRanges, birthDays });
+  function pushUndo() { const x = snap(); if (undoStack[undoStack.length - 1] !== x) { undoStack.push(x); if (undoStack.length > 30) undoStack.shift(); } }
+  function restore(str) {
+    ({ taskNames, COLORS, taskFilters, calendarData, taskTimes, dayNotes, freiData, freiRanges, birthDays } = JSON.parse(str));
+    taskFilters = taskFilters || [];
+    saveData(); renderPalette(); renderBdaysList(); renderFreiRangesList(); renderMainView();
+  }
+  function importIcs(text) {
+    const evs = []; let cur = null;
+    text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/).forEach(l => {
+      if (l === 'BEGIN:VEVENT') cur = {}; else if (l === 'END:VEVENT') { if (cur) evs.push(cur); cur = null; }
+      else if (cur) { const i = l.indexOf(':'); if (i > 0) { cur[l.slice(0, i).split(';')[0]] = l.slice(i + 1); if (l.startsWith('DTSTART')) cur.dateOnly = /VALUE=DATE(?!-)/.test(l.slice(0, i)); } }
+    });
+    const unesc = x => (x || '').replace(/\\n/g, ' ').replace(/\\([,;\\])/g, '$1');
+    const pd = v => { const m = /^(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d))?/.exec(v || ''); return m && { d: new Date(+m[1], +m[2] - 1, +m[3]), t: m[4] ? `${m[4]}:${m[5]}` : '' }; };
+    const yearly = e => /FREQ=YEARLY/.test(e.RRULE || '');
+    const names = [...new Set(evs.filter(e => !yearly(e)).map(e => unesc(e.SUMMARY)).filter(Boolean))], many = names.length > 12, idxFor = {};
+    const getCat = nm => {
+      nm = many ? 'Import' : nm.slice(0, 30); if (idxFor[nm] !== undefined) return idxFor[nm];
+      let i = taskNames.findIndex(n => n === nm);
+      if (i < 0) { i = taskNames.findIndex(n => !n); if (i < 0) i = taskNames.length; taskNames[i] = nm; COLORS[i] = PRESETS[(i * 7) % PRESETS.length]; taskFilters[i] = true; }
+      return idxFor[nm] = i;
+    };
+    pushUndo(); let nb = 0, ne = 0;
+    evs.forEach(e => {
+      const st = pd(e.DTSTART); if (!st) return;
+      const sum = unesc(e.SUMMARY);
+      if (yearly(e)) {
+        const nm = sum.replace(/^🎂\s*/, ''), dd = st.d.getDate(), mm = st.d.getMonth() + 1;
+        if (!birthDays.some(b => b.name === nm && b.day === dd && b.month === mm)) { birthDays.push({ name: nm, day: dd, month: mm, year: null, color: '#e6b422' }); nb++; }
+        return;
+      }
+      const en = pd(e.DTEND); let last = en && e.dateOnly ? new Date(en.d.getFullYear(), en.d.getMonth(), en.d.getDate() - 1) : st.d;
+      if (last < st.d) last = st.d;
+      const ci = getCat(sum || 'Termin');
+      for (let d = new Date(st.d); d <= last; d.setDate(d.getDate() + 1)) { const k = formatDateKey(d); addTaskToKey(k, ci); if (st.t) taskTimes[`${k}_${ci}`] = st.t; ne++; }
+    });
+    saveData(); renderPalette(); renderBdaysList(); renderMainView();
+    alert(`${ne} Termine und ${nb} Geburtstage importiert.`);
+  }
+  const fired = new Set();
+  function checkReminders() {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const n = new Date(), k = formatDateKey(n), hm = `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`;
+    (calendarData[k] || []).forEach(i => {
+      const id = `${k}_${i}_${hm}`;
+      if (taskTimes[`${k}_${i}`] === hm && taskNames[i] && !fired.has(id)) { fired.add(id); new Notification(`${taskNames[i]} – ${hm}`, { body: dayNotes[k] || '' }); }
+    });
+  }
+  function undo() {
+    if (!undoStack.length) return;
+    ({ taskNames, COLORS, taskFilters, calendarData, taskTimes, dayNotes, freiData, freiRanges, birthDays } = JSON.parse(undoStack.pop()));
+    saveData(); renderPalette(); renderBdaysList(); renderFreiRangesList(); renderMainView();
+  }
+  function seasonFor(d, m, y) {
+    const T = { '31.12': ['silvester', '🎆', 'Silvester'], '1.1': ['silvester', '🥂', 'Neujahr'], '24.12': ['weihnachten', '🎄', 'Heiligabend'], '25.12': ['weihnachten', '🎁', '1. Weihnachtstag'], '26.12': ['weihnachten', '⭐', '2. Weihnachtstag'], '6.12': ['nikolaus', '🎅', 'Nikolaus'], '31.10': ['halloween', '🎃', 'Halloween'], '14.2': ['valentin', '💝', 'Valentinstag'] }[d + '.' + m];
+    if (T) return { key: T[0], icon: T[1], name: T[2] };
+    const off = Math.round((new Date(y, m - 1, d) - getEaster(y)) / 864e5);
+    if (off === 0) return { key: 'ostern', icon: '🐣', name: 'Ostersonntag' };
+    if (off === 1) return { key: 'ostern', icon: '🐰', name: 'Ostermontag' };
+    if (off === -47) return { key: 'fasching', icon: '🎭', name: 'Faschingsdienstag' };
+    return null;
+  }
+  const START_KEY = '2026-10-07', START = new Date(2026, 9, 7);
+  const jt = y => y > 2026 ? `${y - 2026}. Jahrestag des Kalenders` : 'Start des Kalenders';
+  function appSeason(t) {
+    const f = (location.hash.match(/season=(\w+)/) || [])[1];
+    if (f) return { key: f, icon: { silvester: '🥂', weihnachten: '🎄', nikolaus: '🎅', halloween: '🎃', ostern: '🐣', valentin: '💝', fasching: '🎭', geburtstag: '🎉', jahrestag: '🎂' }[f] || '✨', hi: 'Vorschau' };
+    const d = t.getDate(), m = t.getMonth() + 1, y = t.getFullYear();
+    const GREET = { 'Silvester': 'Guten Rutsch!', 'Neujahr': 'Frohes neues Jahr!', 'Heiligabend': 'Frohes Fest!', '1. Weihnachtstag': 'Frohe Weihnachten!', '2. Weihnachtstag': 'Schöne Feiertage!', 'Nikolaus': 'Schönen Nikolaustag!', 'Halloween': 'Happy Halloween!', 'Valentinstag': 'Alles Liebe!', 'Ostersonntag': 'Frohe Ostern!', 'Ostermontag': 'Frohe Ostern!', 'Faschingsdienstag': 'Helau!' };
+    const s = seasonFor(d, m, y);
+    if (s) return { ...s, hi: GREET[s.name] || '' };
+    if (d === 7 && m === 10 && y >= 2026) return { key: 'jahrestag', icon: '🎂', hi: y > 2026 ? `${y - 2026}. Jahrestag – der Kalender feiert!` : 'Der Kalender startet heute!' };
+    const b = birthDays.find(x => bdayOn(x, d, m, y));
+    return b ? { key: 'geburtstag', icon: '🎉', hi: 'Alles Gute, ' + b.name + '!' } : null;
+  }
+  function buildFx(st) {
+    const old = document.getElementById('fxLayer'); if (old) old.remove();
+    if (!st || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const P = { silvester: ['🎊', '✨', '🥂'], weihnachten: ['❄️', '❄️', '⭐'], nikolaus: ['❄️', '🍊'], halloween: ['🎃', '🦇'], ostern: ['🌼', '🐣'], valentin: ['💗'], fasching: ['🎊', '🎭'], geburtstag: ['🎈', '🎉'], jahrestag: ['✨', '🎂'] }[st.key] || ['✨'];
+    const L = document.createElement('div'); L.id = 'fxLayer';
+    for (let i = 0; i < 14; i++) {
+      const sp = document.createElement('span'); sp.textContent = P[i % P.length];
+      sp.style.cssText = `left:${(i * 7.3 + Math.random() * 6) % 100}%;font-size:${14 + Math.random() * 10}px;animation-duration:${12 + Math.random() * 10}s;animation-delay:${-Math.random() * 20}s`;
+      L.appendChild(sp);
+    }
+    document.body.appendChild(L);
+  }
+  function markBday(cell, bd, d, m, y, host) {
+    const special = d === 7 && m === 10 && y >= 2026;
+    const g = showGd ? GEDENKTAGE.filter(h => h.day === d && h.month === m) : [];
+    const items = [...bd.map(b => ['🎂', formatBdayText(b, y), 'var(--bday)']), ...(special ? [['🎂', jt(y), 'var(--bday-special)']] : []), ...g.map(h => ['◆', h.name, h.color])];
+    const tip = [], ft = getFeiertagName(d, m, y), fn = getFerienName(d, m, y);
+    if (ft) tip.push('🎉 ' + ft); if (fn) tip.push('☀️ ' + fn);
+    const dk = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`, fz = freiRanges.find(r => r.name && dk >= r.start && dk <= r.end);
+    if (fz) tip.push('🏖️ ' + fz.name);
+    items.forEach(([ic, t]) => tip.push(ic + ' ' + t));
+    if (tip.length) cell.title = tip.join('\n');
+    if (bd.length && special) cell.classList.add('has-bday-and-jahrestag'); else if (special) cell.classList.add('bday-special'); else if (bd.length) cell.classList.add('has-bday');
+    if (g.length && host) { const w = document.createElement('div'); w.className = 'gd-marks'; g.forEach(h => { const x = document.createElement('span'); x.className = 'gd'; x.style.background = h.color; w.appendChild(x); }); host.appendChild(w); }
+    const sd = seasonFor(d, m, y);
+    if (sd) { cell.classList.add('season-' + sd.key); cell.title = (cell.title ? cell.title + '\n' : '') + sd.icon + ' ' + sd.name; }
+    if (bd.length || special) cell.classList.add('bday-fx');
+    const decos = [...(bd.length || special ? ['🎂'] : []), ...(sd ? [sd.icon] : [])];
+    if (decos.length && host) { const sp = document.createElement('span'); sp.className = 'deco'; sp.textContent = decos.join(''); host.appendChild(sp); }
+    cell._bn = items;
+  }
+  function addKw(g, d) { const c = document.createElement('div'); c.className = 'kw-cell'; c.textContent = isoWeek(d); g.appendChild(c); }
+  function fillRhythmSelect() {
+    const sel = document.getElementById('rhythmusTaskSelect'), v = sel.value; sel.innerHTML = '';
+    taskNames.forEach((n, i) => { if (n) { const o = document.createElement('option'); o.value = i; o.textContent = n; sel.appendChild(o); } });
+    if (v) sel.value = v;
+  }
+  function makeFocusable(root) {
+    root.style.cursor = paintCat !== null ? 'crosshair' : '';
+    root.querySelectorAll('.day-cell:not(.empty),.year-day-cell').forEach(c => {
+      if (c.dataset.key && c.dataset.key < START_KEY) { c.classList.add('before-start'); c.tabIndex = -1; c.setAttribute('aria-disabled', 'true'); c.removeAttribute('title'); return; }
+      c.tabIndex = 0; c.setAttribute('role', 'button');
+      if (c.dataset.key) c.setAttribute('aria-label', c.dataset.key.split('-').reverse().join('.'));
+      c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); c.click(); } };
+    });
+  }
+  function nav(dir) {
+    if (currentView === 'week') { currentWeekStart.setDate(currentWeekStart.getDate() + 7 * dir); const m = new Date(currentWeekStart); m.setDate(m.getDate() + 3); currentYear = m.getFullYear(); currentMonth = m.getMonth(); }
+    else if (currentView === 'year') currentYear += dir;
+    else { currentMonth += dir; if (currentMonth < 0) { currentMonth = 11; currentYear--; } if (currentMonth > 11) { currentMonth = 0; currentYear++; } }
+    currentYear = Math.min(2100, Math.max(2026, currentYear));
+    updateSelects(); renderMainView();
+  }
+  function onKey(e) {
+    const dm = document.getElementById('dayModal'), sm = document.getElementById('statsModal');
+    if (e.key === 'Escape') {
+      const open = document.querySelector('.modal-overlay.active');
+      if (open) { if (open.id === 'dayModal') closeModal(); else open.classList.remove('active'); }
+      else if (paintCat !== null) { paintCat = null; renderPalette(); renderMainView(); }
+      return;
+    }
+    const typing = e.target.closest('input,textarea,select');
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); undo(); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey || typing || document.querySelector('.modal-overlay.active')) return;
+    const k = e.key.length > 1 ? e.key : e.key.toLowerCase();
+    const act = Object.keys(KEYS).find(a => KEYS[a] === k);
+    if (act) { e.preventDefault(); ACTIONS[act](); }
+  }
+
+  const hsl2hex = (h, s, l) => { s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))); return '#' + [f(0), f(8), f(4)].map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join(''); };
+  const PRESETS = []; [30, 45, 60, 75].forEach(l => [0, 25, 50, 95, 150, 185, 215, 260, 300, 335].forEach(h => PRESETS.push(hsl2hex(h, 75, l))));
+  const syncBdayBtn = () => {};
+  function openColorDialog({ title, withName, name = '', color = '#3b82f6', onOk }) {
+    const $ = id => document.getElementById(id), ch = ['R', 'G', 'B'];
+    if (!/^#[0-9a-f]{6}$/i.test(color)) color = '#3b82f6';
+    $('cmTitle').textContent = title; $('cmName').style.display = withName ? '' : 'none'; $('cmName').value = name;
+    let cur = color;
+    const set = hex => { cur = hex; const n = parseInt(hex.slice(1), 16); ch.forEach((c, i) => $('cm' + c).value = (n >> (16 - 8 * i)) & 255); $('cmPreview').style.background = hex; $('cmHex').textContent = hex; $('cmSwatches').querySelectorAll('.sw').forEach(b => b.classList.toggle('sel', b.dataset.c === hex)); };
+    const sw = $('cmSwatches'); sw.innerHTML = '';
+    PRESETS.forEach(c => { const b = document.createElement('button'); b.type = 'button'; b.className = 'sw'; b.dataset.c = c; b.style.background = c; b.title = c; b.addEventListener('click', () => set(c)); sw.appendChild(b); });
+    ch.forEach(c => $('cm' + c).oninput = () => set('#' + ch.map(k => (+$('cm' + k).value).toString(16).padStart(2, '0')).join('')));
+    $('cmOk').onclick = () => { const nm = $('cmName').value.trim(); if (withName && !nm) { $('cmName').focus(); return; } $('colorModal').classList.remove('active'); onOk(nm, cur); };
+    $('cmCancel').onclick = () => $('colorModal').classList.remove('active');
+    set(color); $('colorModal').classList.add('active'); (withName ? $('cmName') : $('cmOk')).focus();
+  }
+  function addCategory() {
+    openColorDialog({ title: 'Neue Kategorie', withName: true, onOk: (name, color) => {
+      pushUndo();
+      let idx = taskNames.findIndex(n => !n); if (idx < 0) idx = taskNames.length;
+      taskNames[idx] = name; COLORS[idx] = color; taskFilters[idx] = true;
+      saveData(); renderPalette(); renderMainView();
+    } });
+  }
+  function editCategory(idx) {
+    openColorDialog({ title: 'Kategorie bearbeiten', withName: true, name: taskNames[idx], color: COLORS[idx], onOk: (name, color) => { pushUndo(); taskNames[idx] = name; COLORS[idx] = color; saveData(); renderPalette(); renderMainView(); } });
+  }
+  function deleteCategory(idx) {
+    if (!confirm(`„${taskNames[idx]}“ löschen? Alle Einträge dieser Kategorie werden entfernt (Strg+Z macht es rückgängig).`)) return;
+    pushUndo();
+    Object.keys(calendarData).forEach(k => removeTaskFromKey(k, idx));
+    Object.keys(taskTimes).forEach(k => { if (k.endsWith('_' + idx)) delete taskTimes[k]; });
+    taskNames[idx] = ''; if (focusedCategory === idx) focusedCategory = null; if (paintCat === idx) paintCat = null;
+    saveData(); renderPalette(); renderMainView();
+  }
+  const KEY_DEFAULTS = { prev: 'ArrowLeft', next: 'ArrowRight', today: 't', month: 'm', week: 'w', year: 'j', help: '?' };
+  const KEY_LABELS = { prev: 'Zurück (Monat/Woche/Jahr)', next: 'Vor (Monat/Woche/Jahr)', today: 'Heute', month: 'Monatsansicht', week: 'Wochenansicht', year: 'Jahresansicht', help: 'Diese Hilfe öffnen' };
+  let KEYS = { ...KEY_DEFAULTS, ...(() => { try { return jp('cal_pro_keys') || {}; } catch (e) { return {}; } })() };
+  const ACTIONS = { prev: () => nav(-1), next: () => nav(1), today: () => document.getElementById('btnToday').click(), month: () => document.getElementById('viewMonth').click(), week: () => document.getElementById('viewWeek').click(), year: () => document.getElementById('viewYear').click(), help: () => openKeysDialog() };
+  function openKeysDialog() {
+    const box = document.getElementById('keysList'); box.innerHTML = '';
+    const show = k => ({ ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', ' ': 'Leertaste' }[k] || k.toUpperCase());
+    Object.keys(KEY_LABELS).forEach(a => {
+      const row = document.createElement('div'); row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.85rem;';
+      const lab = document.createElement('span'); lab.textContent = KEY_LABELS[a];
+      const btn = document.createElement('button'); btn.textContent = show(KEYS[a]); btn.title = 'Klicken, dann neue Taste drücken'; btn.style.minWidth = '110px';
+      btn.onclick = () => {
+        btn.textContent = 'Taste drücken…';
+        const h = e => {
+          e.preventDefault(); e.stopPropagation(); document.removeEventListener('keydown', h, true);
+          const k = e.key.length > 1 ? e.key : e.key.toLowerCase();
+          if (!['Escape', 'Tab', 'Enter', 'Shift', 'Control', 'Alt', 'Meta'].includes(k)) {
+            const other = Object.keys(KEYS).find(x => x !== a && KEYS[x] === k);
+            if (other) KEYS[other] = KEYS[a];
+            KEYS[a] = k; localStorage.setItem('cal_pro_keys', JSON.stringify(KEYS));
+          }
+          openKeysDialog();
+        };
+        document.addEventListener('keydown', h, true);
+      };
+      row.append(lab, btn); box.appendChild(row);
+    });
+    document.getElementById('keysModal').classList.add('active');
+  }
+
+  let taskNames = jp('cal_pro_taskNames') || Array(20).fill('');
+  let taskFilters = jp('cal_pro_filters') || Array(20).fill(true);
+  let calendarData = jp('cal_pro_data') || {};
+  let taskTimes = jp('cal_pro_times') || {};
+  let dayNotes = jp('cal_pro_notes') || {};
+  let freiData = jp('cal_pro_frei') || {};
+  let freiRanges = jp('cal_pro_frei_ranges') || [];
+  let birthDays = jp('cal_pro_bdays') || [];
+
+  let currentYear = new Date().getFullYear();
+  let currentMonth = new Date().getMonth();
+  let currentView = 'month';
+  let focusedCategory = null;
+  let currentWeekStart = mondayOf(new Date());
+  let editingBdayIndex = null;
+
+  const monthNames = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+
+  const _ec = {};
+  function getEaster(year) { return _ec[year] || (_ec[year] = _getEaster(year)); }
+  function _getEaster(year) {
+    const f = Math.floor, G = year % 19, C = f(year / 100),
+          H = (C - f(C / 4) - f((8 * C + 13) / 25) + 19 * G + 15) % 30,
+          I = H - f(H / 28) * (1 - f(29 / (H + 1)) * f((21 - G) / 11)),
+          J = (year + f(year / 4) + I + 2 - C + f(C / 4)) % 7,
+          L = I - J, month = 3 + f((L + 40) / 44), day = L + 28 - 31 * f(month / 4);
+    return new Date(year, month - 1, day);
+  }
+
+  function getFeiertagName(d, m, y) {
+    if (d===1 && m===1) return "Neujahr";
+    if (d===6 && m===1) return "Heilige Drei Könige";
+    if (d===1 && m===5) return "Tag der Arbeit";
+    if (d===15 && m===8) return "Mariä Himmelfahrt";
+    if (d===3 && m===10) return "Tag der Deutschen Einheit";
+    if (d===1 && m===11) return "Allerheiligen";
+    if (d===25 && m===12) return "1. Weihnachtstag";
+    if (d===26 && m===12) return "2. Weihnachtstag";
+
+    const easter = getEaster(y);
+    const eo = n => new Date(y, easter.getMonth(), easter.getDate() + n).getTime();
+    const checkDate = new Date(y, m-1, d).getTime();
+    
+    if (checkDate === eo(-2)) return "Karfreitag";
+    if (checkDate === eo(+1)) return "Ostermontag";
+    if (checkDate === eo(+39)) return "Christi Himmelfahrt";
+    if (checkDate === eo(+50)) return "Pfingstmontag";
+    if (checkDate === eo(+60)) return "Fronleichnam";
+    return null;
+  }
+
+  function isFeiertag(d, m, y) {
+    return getFeiertagName(d, m, y) !== null;
+  }
+
+  const _fc = {};
+  const FERIEN_DEFS = [
+    { name: "Winterferien", start: new Date(2026, 1, 16), end: new Date(2026, 1, 20) },
+    { name: "Osterferien", start: new Date(2026, 2, 30), end: new Date(2026, 3, 10) },
+    { name: "Pfingstferien", start: new Date(2026, 4, 26), end: new Date(2026, 5, 5) },
+    { name: "Sommerferien", start: new Date(2026, 7, 3), end: new Date(2026, 8, 14) },
+    { name: "Herbstferien", start: new Date(2026, 10, 2), end: new Date(2026, 10, 6) },
+    { name: "Buß- und Bettag (unterrichtsfrei)", start: new Date(2026, 10, 18), end: new Date(2026, 10, 18) },
+    { name: "Weihnachtsferien", start: new Date(2026, 11, 24), end: new Date(2027, 0, 8) },
+    { name: "Winterferien", start: new Date(2027, 1, 8), end: new Date(2027, 1, 12) },
+    { name: "Osterferien", start: new Date(2027, 2, 22), end: new Date(2027, 3, 3) },
+    { name: "Pfingstferien", start: new Date(2027, 4, 18), end: new Date(2027, 4, 29) },
+    { name: "Sommerferien", start: new Date(2027, 6, 26), end: new Date(2027, 8, 6) },
+    { name: "Herbstferien", start: new Date(2027, 10, 2), end: new Date(2027, 10, 5) },
+    { name: "Buß- und Bettag (unterrichtsfrei)", start: new Date(2027, 10, 17), end: new Date(2027, 10, 17) },
+    { name: "Weihnachtsferien", start: new Date(2027, 11, 24), end: new Date(2028, 0, 8) },
+    { name: "Winterferien", start: new Date(2028, 1, 28), end: new Date(2028, 2, 3) },
+    { name: "Osterferien", start: new Date(2028, 3, 10), end: new Date(2028, 3, 22) },
+    { name: "Pfingstferien", start: new Date(2028, 5, 6), end: new Date(2028, 5, 17) },
+    { name: "Sommerferien", start: new Date(2028, 6, 31), end: new Date(2028, 8, 11) },
+    { name: "Herbstferien", start: new Date(2028, 9, 30), end: new Date(2028, 10, 3) },
+    { name: "Buß- und Bettag (unterrichtsfrei)", start: new Date(2028, 10, 22), end: new Date(2028, 10, 22) },
+    { name: "Weihnachtsferien", start: new Date(2028, 11, 23), end: new Date(2029, 0, 5) },
+    { name: "Winterferien", start: new Date(2029, 1, 12), end: new Date(2029, 1, 16) },
+    { name: "Osterferien", start: new Date(2029, 2, 26), end: new Date(2029, 3, 7) },
+    { name: "Pfingstferien", start: new Date(2029, 4, 22), end: new Date(2029, 5, 2) },
+    { name: "Sommerferien", start: new Date(2029, 6, 30), end: new Date(2029, 8, 10) },
+    { name: "Herbstferien", start: new Date(2029, 9, 29), end: new Date(2029, 10, 2) },
+    { name: "Buß- und Bettag (unterrichtsfrei)", start: new Date(2029, 10, 21), end: new Date(2029, 10, 21) },
+    { name: "Weihnachtsferien", start: new Date(2029, 11, 24), end: new Date(2030, 0, 5) },
+    { name: "Winterferien", start: new Date(2030, 2, 4), end: new Date(2030, 2, 8) },
+    { name: "Osterferien", start: new Date(2030, 3, 15), end: new Date(2030, 3, 27) },
+    { name: "Pfingstferien", start: new Date(2030, 5, 11), end: new Date(2030, 5, 22) },
+    { name: "Sommerferien", start: new Date(2030, 6, 29), end: new Date(2030, 8, 9) }
+  ];
+
+  function getFerienName(d, m, y) {
+    const k = y * 10000 + m * 100 + d;
+    if (k in _fc) return _fc[k];
+    const curr = new Date(y, m-1, d).getTime();
+    const found = FERIEN_DEFS.find(f => curr >= f.start.getTime() && curr <= f.end.getTime());
+    return (_fc[k] = found ? found.name : null);
+  }
+
+  function isFerien(d, m, y) {
+    return getFerienName(d, m, y) !== null;
+  }
+
+  function getGeneration(year) {
+    if (!year) return null;
+    if (year >= 2013) return "Gen Alpha";
+    if (year >= 1997) return "Gen Z";
+    if (year >= 1981) return "Millennial (Gen Y)";
+    if (year >= 1965) return "Gen X";
+    if (year >= 1946) return "Babyboomer";
+    if (year >= 1928) return "Silent Gen";
+    return "Greatest Gen";
+  }
+
+  function isRoundAge(age) {
+    return age === 18 || (age > 0 && age % 10 === 0);
+  }
+
+  function formatBdayText(b, targetYear) {
+    if (b.year) {
+      const age = targetYear - b.year;
+      const crown = isRoundAge(age) ? ' 👑' : '';
+      return `${b.name} wird ${age}${crown}`;
+    }
+    return b.name;
+  }
+
+  // Berechnet das exakte aktuelle Alter der Person basierend auf dem heutigen Datum
+  function getExactCurrentAge(b, todayDate) {
+    if (!b.year) return null;
+    let age = todayDate.getFullYear() - b.year;
+    const hasHadBdayThisYear = (todayDate.getMonth() + 1 > b.month) || 
+      (todayDate.getMonth() + 1 === b.month && todayDate.getDate() >= b.day);
+    
+    if (!hasHadBdayThisYear) {
+      age--;
+    }
+    return age;
+  }
+
+  function init() {
+    renderPalette();
+    renderBdaysList();
+    renderFreiRangesList();
+    setupControls();
+    updateCountdown();
+    renderMainView();
+
+    const td = formatDateKey(new Date());
+    ['rhythmusStart', 'freiStart', 'freiEnd'].forEach(id => document.getElementById(id).value = td);
+    document.getElementById('rhythmusEnd').value = td.slice(0, 4) + '-12-31';
+    document.getElementById('rhythmusLimit').addEventListener('change', e => document.getElementById('rhythmusEnd').style.display = e.target.checked ? 'block' : 'none');
+    document.documentElement.setAttribute('data-theme', localStorage.getItem('cal_pro_theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      const h = document.documentElement, n = h.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      h.setAttribute('data-theme', n); localStorage.setItem('cal_pro_theme', n);
+    });
+
+    document.getElementById('btnToday').addEventListener('click', () => {
+      const now = new Date();
+      currentYear = now.getFullYear();
+      currentMonth = now.getMonth();
+      setFirstWeekOfMonth();
+      updateSelects();
+      renderMainView();
+    });
+
+    document.getElementById('btnPrint').addEventListener('click', () => window.print());
+    document.getElementById('btnUndo').addEventListener('click', undo);
+    document.getElementById('btnAddCat').addEventListener('click', addCategory);
+    document.getElementById('btnKeys').addEventListener('click', openKeysDialog);
+    const tdb = formatDateKey(new Date());
+    try { const b = jp('cal_pro_backup'); if (!b || b.date !== tdb) localStorage.setItem('cal_pro_backup', JSON.stringify({ date: tdb, data: snap() })); } catch (e) {}
+    document.getElementById('btnRestore').addEventListener('click', () => {
+      const b = jp('cal_pro_backup'); if (!b) return alert('Keine Sicherung vorhanden.');
+      if (confirm(`Stand vom Beginn des ${b.date.split('-').reverse().join('.')} wiederherstellen? (Strg+Z macht es rückgängig)`)) { pushUndo(); restore(b.data); }
+    });
+    document.getElementById('btnImportIcs').addEventListener('click', () => document.getElementById('icsInput').click());
+    document.getElementById('icsInput').addEventListener('change', e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => importIcs(String(r.result)); r.readAsText(f); e.target.value = ''; });
+    document.getElementById('btnRemind').addEventListener('click', () => {
+      if (!('Notification' in window)) return alert('Dieser Browser unterstützt keine Benachrichtigungen.');
+      Notification.requestPermission().then(p => alert(p === 'granted' ? 'Erinnerungen sind aktiv, solange der Kalender geöffnet ist.' : 'Benachrichtigungen sind nicht erlaubt.'));
+    });
+    setInterval(checkReminders, 20000);
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+    document.getElementById('btnBridge').addEventListener('click', () => { document.getElementById('brYear').value = currentYear; showBridges(); });
+    document.getElementById('brYear').addEventListener('change', showBridges);
+    document.getElementById('brQuota').addEventListener('change', e => { localStorage.setItem('cal_pro_urlaub', e.target.value); showBridges(); });
+    document.getElementById('brClose').addEventListener('click', () => document.getElementById('bridgeModal').classList.remove('active'));
+    const fxBtn = document.getElementById('btnFx'), tn = new Date(), st = appSeason(tn);
+    const fxTxt = () => { const on = localStorage.getItem('cal_pro_fx') !== '0'; document.body.classList.toggle('no-fx', !on); fxBtn.textContent = '✨ Jahreszeiten-Design: ' + (on ? 'an' : 'aus'); buildFx(on ? st : null); };
+    if (st) { document.body.dataset.season = st.key; const h1 = document.querySelector('.app-header h1'); if (h1) { h1.dataset.icon = ' ' + st.icon; h1.dataset.greet = st.hi || ''; } }
+    fxTxt(); fxBtn.addEventListener('click', () => { localStorage.setItem('cal_pro_fx', localStorage.getItem('cal_pro_fx') === '0' ? '1' : '0'); fxTxt(); });
+    const gdBtn = document.getElementById('btnGd'), gdTxt = () => gdBtn.textContent = '◆ Gedenktage: ' + (showGd ? 'an' : 'aus');
+    gdTxt(); gdBtn.addEventListener('click', () => { showGd = !showGd; localStorage.setItem('cal_pro_gd', showGd ? '1' : '0'); gdTxt(); renderMainView(); });
+    document.getElementById('keysClose').addEventListener('click', () => document.getElementById('keysModal').classList.remove('active'));
+    document.getElementById('keysReset').addEventListener('click', () => { KEYS = { ...KEY_DEFAULTS }; localStorage.removeItem('cal_pro_keys'); openKeysDialog(); });
+    document.getElementById('btnMenu').addEventListener('click', () => document.querySelector('.sidebar').classList.toggle('open'));
+    document.getElementById('btnPrevMonth').addEventListener('click', () => nav(-1));
+    document.getElementById('btnNextMonth').addEventListener('click', () => nav(1));
+    document.addEventListener('keydown', onKey);
+    document.querySelectorAll('.modal-overlay').forEach(o => o.addEventListener('click', e => { if (e.target === o) { if (o.id === 'dayModal') closeModal(); else o.classList.remove('active'); } }));
+    const mv = document.getElementById('mainCalendarView'); let painting = null;
+    mv.addEventListener('click', e => { const c = e.target.closest('[data-key]'); if (c && c.dataset.key < START_KEY) { e.stopPropagation(); e.preventDefault(); } }, true);
+    const paintCell = c => { const k = c.dataset.key; if (painting === 'add') addTaskToKey(k, paintCat); else removeTaskFromKey(k, paintCat); c.style.outline = `3px solid ${COLORS[paintCat]}`; };
+    mv.addEventListener('click', e => { if (paintCat !== null && e.target.closest('.day-cell[data-key]')) e.stopPropagation(); }, true);
+    mv.addEventListener('pointerdown', e => { const c = e.target.closest('.day-cell[data-key]'); if (paintCat === null || !c) return; e.preventDefault(); pushUndo(); painting = (calendarData[c.dataset.key] || []).includes(paintCat) ? 'remove' : 'add'; paintCell(c); });
+    mv.addEventListener('pointerover', e => { const c = e.target.closest('.day-cell[data-key]'); if (painting && c) paintCell(c); });
+    document.addEventListener('pointerup', () => { if (painting) { painting = null; saveData(); renderMainView(); } });
+    document.getElementById('btnExportIcs').addEventListener('click', exportIcs);
+    document.getElementById('searchInput').addEventListener('input', handleSearch);
+
+    document.getElementById('rhythmusType').addEventListener('change', (e) => {
+      const val = e.target.value;
+      document.getElementById('typeDowOpts').style.display = val === 'dow' ? 'block' : 'none';
+      document.getElementById('typeIntervalOpts').style.display = val === 'interval' ? 'block' : 'none';
+      document.getElementById('typeShiftOpts').style.display = val === 'shift' ? 'block' : 'none';
+      document.getElementById('dateRangeBox').style.display = val === 'month' ? 'none' : 'block';
+    });
+
+    document.getElementById('btnAddBday').addEventListener('click', saveBday);
+    document.getElementById('btnCancelEditBday').addEventListener('click', resetBdayForm);
+    document.getElementById('btnApplyRhythmus').addEventListener('click', () => handleRhythmus(true));
+    document.getElementById('btnRemoveRhythmus').addEventListener('click', () => handleRhythmus(false));
+    document.getElementById('btnAddFreiRange').addEventListener('click', addFreiRange);
+
+    document.getElementById('btnCloseModal').addEventListener('click', closeModal);
+    document.getElementById('btnCloseStats').addEventListener('click', () => document.getElementById('statsModal').classList.remove('active'));
+    document.getElementById('btnStats').addEventListener('click', showStats);
+
+    document.getElementById('btnExport').addEventListener('click', () => {
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({ taskNames, COLORS, taskFilters, calendarData, taskTimes, dayNotes, freiData, freiRanges, birthDays }));
+      const downloadAnchor = document.createElement('a');
+      downloadAnchor.setAttribute("href", dataStr);
+      downloadAnchor.setAttribute("download", "kalender_pro_backup.json");
+      downloadAnchor.click();
+    });
+
+    document.getElementById('btnImport').addEventListener('click', () => document.getElementById('fileInput').click());
+    document.getElementById('fileInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        try {
+          const json = JSON.parse(evt.target.result);
+          if (json.taskNames && confirm('Aktuelle Daten durch den Import ersetzen? (Strg+Z macht es rückgängig)')) {
+            pushUndo();
+            taskNames = json.taskNames.map(String);
+            if (Array.isArray(json.taskFilters)) taskFilters = json.taskFilters;
+            COLORS = Array.isArray(json.COLORS) ? json.COLORS.map(c => /^#[0-9a-f]{6}$/i.test(c) ? c : '#64748b') : DEFAULT_COLORS.slice();
+            calendarData = json.calendarData || {};
+            taskTimes = json.taskTimes || {};
+            dayNotes = json.dayNotes || {};
+            freiData = json.freiData || {};
+            freiRanges = (json.freiRanges || []).filter(r => r && /^\d{4}-\d\d-\d\d$/.test(r.start) && /^\d{4}-\d\d-\d\d$/.test(r.end));
+            birthDays = (json.birthDays || []).filter(b => b && typeof b.name === 'string').map(b => ({ name: b.name, day: +b.day, month: +b.month, year: b.year ? +b.year : null, color: /^#[0-9a-f]{6}$/i.test(b.color) ? b.color : '#ec4899' }));
+            saveData(); renderPalette(); renderBdaysList(); renderFreiRangesList(); renderMainView();
+          }
+        } catch(err) { alert("Ungültige Datei."); }
+      };
+      reader.readAsText(file);
+    });
+
+    ['viewMonth', 'viewWeek', 'viewYear'].forEach(id => {
+      document.getElementById(id).addEventListener('click', (e) => {
+        document.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
+        e.target.classList.add('active');
+        currentView = id.replace('view', '').toLowerCase();
+        if (currentView === 'week') setFirstWeekOfMonth();
+        updateSelects();
+        renderMainView();
+      });
+    });
+  }
+
+  function setFirstWeekOfMonth() {
+    const firstDay = new Date(currentYear, currentMonth, 1);
+    let dayOfWeek = firstDay.getDay() - 1;
+    if (dayOfWeek === -1) dayOfWeek = 6;
+    firstDay.setDate(firstDay.getDate() - dayOfWeek);
+    const n = new Date(); currentWeekStart = (n.getFullYear() === currentYear && n.getMonth() === currentMonth) ? mondayOf(n) : firstDay;
+  }
+
+  function setupControls() {
+    const monthSel = document.getElementById('monthSelect');
+    const yearSel = document.getElementById('yearSelect');
+    monthSel.innerHTML = ''; yearSel.innerHTML = '';
+
+    monthNames.forEach((m, idx) => {
+      const opt = document.createElement('option');
+      opt.value = idx; opt.textContent = `${m} [${idx + 1}]`;
+      if (idx === currentMonth) opt.selected = true;
+      monthSel.appendChild(opt);
+    });
+
+    for (let y = 2026; y <= 2100; y++) {
+      const opt = document.createElement('option');
+      opt.value = y; opt.textContent = y;
+      if (y === currentYear) opt.selected = true;
+      yearSel.appendChild(opt);
+    }
+
+    monthSel.addEventListener('change', (e) => { 
+      currentMonth = parseInt(e.target.value); 
+      if (currentView === 'week') {
+        setFirstWeekOfMonth();
+      }
+      updateWeekSelectOptions();
+      renderMainView(); 
+    });
+
+    yearSel.addEventListener('change', (e) => { 
+      currentYear = parseInt(e.target.value); 
+      if (currentView === 'week') {
+        setFirstWeekOfMonth();
+      }
+      updateWeekSelectOptions();
+      renderMainView(); 
+    });
+
+    const weekSel = document.getElementById('weekSelect');
+    weekSel.addEventListener('change', (e) => {
+      { const [y, m, d] = e.target.value.split('-').map(Number); currentWeekStart = new Date(y, m - 1, d); }
+      renderMainView();
+    });
+  }
+
+  function updateWeekSelectOptions() {
+    const weekSel = document.getElementById('weekSelect');
+    if (currentView !== 'week') {
+      weekSel.style.display = 'none';
+      return;
+    }
+
+    weekSel.style.display = 'inline-block';
+    weekSel.innerHTML = '';
+
+    const firstDayOfMonth = new Date(currentYear, currentMonth, 1);
+    const lastDayOfMonth = new Date(currentYear, currentMonth + 1, 0);
+
+    let curr = new Date(firstDayOfMonth);
+    let dayOfWeek = curr.getDay() - 1;
+    if (dayOfWeek === -1) dayOfWeek = 6;
+    curr.setDate(curr.getDate() - dayOfWeek);
+
+    let weekNum = 1;
+    while (curr <= lastDayOfMonth || curr.getMonth() === currentMonth) {
+      const opt = document.createElement('option');
+      opt.value = formatDateKey(curr);
+      const endOfWeek = new Date(curr);
+      endOfWeek.setDate(endOfWeek.getDate() + 6);
+      
+      opt.textContent = `KW ${isoWeek(curr)} (${curr.getDate()}.${curr.getMonth()+1}. - ${endOfWeek.getDate()}.${endOfWeek.getMonth()+1}.)`;
+      
+      if (formatDateKey(curr) === formatDateKey(currentWeekStart)) {
+        opt.selected = true;
+      }
+
+      weekSel.appendChild(opt);
+      curr.setDate(curr.getDate() + 7);
+      weekNum++;
+      if (weekNum > 6) break;
+    }
+  }
+
+  function updateSelects() {
+    document.getElementById('monthSelect').value = currentMonth;
+    document.getElementById('yearSelect').value = currentYear;
+    updateWeekSelectOptions();
+  }
+
+  function renderPalette() {
+    const container = document.getElementById('paletteList');
+    const rhythmSel = document.getElementById('rhythmusTaskSelect');
+    container.innerHTML = '';
+
+    taskNames.forEach((tn, idx) => {
+      if (!tn) return;
+      const color = COLORS[idx];
+      const item = document.createElement('div');
+      item.className = 'palette-item';
+      item.innerHTML = `
+        <input type="checkbox" class="filter-checkbox" ${taskFilters[idx] !== false ? 'checked' : ''} data-idx="${idx}">
+        <span class="focus-btn ${focusedCategory === idx ? 'active' : ''}" data-idx="${idx}" title="Kategorie hervorheben">👁️</span>
+        <span class="paint-btn ${paintCat === idx ? 'active' : ''}" data-idx="${idx}" title="Malen-Modus: Tage per Klick/Ziehen setzen">🖌️</span>
+        <div class="color-dot edit-cat" data-idx="${idx}" style="background-color: ${color}; cursor:pointer;" title="Farbe/Name ändern"></div>
+        <input type="text" class="palette-input" placeholder="Aufgabe ${idx+1}..." value="${esc(taskNames[idx])}" data-idx="${idx}">
+        <span class="del-cat" data-idx="${idx}" title="Löschen" style="cursor:pointer;color:#ef4444;font-weight:bold;">×</span>
+      `;
+      container.appendChild(item);
+    });
+    fillRhythmSelect();
+    container.querySelectorAll('.edit-cat').forEach(b => b.addEventListener('click', e => editCategory(+e.target.dataset.idx)));
+    container.querySelectorAll('.del-cat').forEach(b => b.addEventListener('click', e => deleteCategory(+e.target.dataset.idx)));
+    if (!taskNames.some(Boolean)) container.innerHTML = '<p style="font-size:.8rem;color:var(--text-muted)">Noch keine Kategorie – mit ＋ anlegen.</p>';
+    container.querySelectorAll('.paint-btn').forEach(b => b.addEventListener('click', e => {
+      const i = +e.target.dataset.idx; if (!taskNames[i]) return;
+      paintCat = paintCat === i ? null : i; renderPalette(); renderMainView();
+    }));
+
+    container.querySelectorAll('.palette-input').forEach(input => {
+      input.addEventListener('blur', e => { e.target.value = taskNames[e.target.dataset.idx] || ''; });
+      input.addEventListener('input', (e) => {
+        const v = e.target.value.trim(); if (!v) return; taskNames[e.target.dataset.idx] = v;
+        saveData(); fillRhythmSelect(); renderMainView();
+      });
+    });
+
+    container.querySelectorAll('.filter-checkbox').forEach(chk => {
+      chk.addEventListener('change', (e) => {
+        taskFilters[e.target.dataset.idx] = e.target.checked;
+        saveData(); renderMainView();
+      });
+    });
+
+    container.querySelectorAll('.focus-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const idx = parseInt(e.target.dataset.idx);
+        focusedCategory = focusedCategory === idx ? null : idx;
+        renderPalette(); renderMainView();
+      });
+    });
+  }
+
+  function renderMainView() {
+    if (currentYear < 2026 || (currentYear === 2026 && currentMonth < 9)) { currentYear = 2026; currentMonth = 9; updateSelects(); }
+    if (currentWeekStart < mondayOf(START)) { currentWeekStart = mondayOf(START); updateSelects(); }
+    const viewContainer = document.getElementById('mainCalendarView');
+    viewContainer.innerHTML = '';
+
+    if (currentView === 'month') {
+      renderMonthView(viewContainer);
+    } else if (currentView === 'week') {
+      renderWeekView(viewContainer);
+    } else if (currentView === 'year') {
+      renderYearView(viewContainer);
+    }
+    updateCountdown(); makeFocusable(viewContainer);
+  }
+
+  function renderMonthView(container) {
+    const grid = document.createElement('div');
+    grid.className = 'calendar-grid';
+
+    grid.classList.add('with-kw');
+    const kwh = document.createElement('div'); kwh.className = 'weekday-label'; kwh.textContent = 'KW'; grid.appendChild(kwh);
+    const weekdays = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+    weekdays.forEach((w, i) => {
+      const label = document.createElement('div');
+      label.className = 'weekday-label';
+      if (i === 5) label.style.color = '#a855f7';
+      if (i === 6) label.style.color = '#ef4444';
+      label.textContent = w;
+      grid.appendChild(label);
+    });
+
+    const firstDay = new Date(currentYear, currentMonth, 1);
+    const lastDay = new Date(currentYear, currentMonth + 1, 0).getDate();
+    let startingDay = firstDay.getDay() - 1; if (startingDay === -1) startingDay = 6;
+    addKw(grid, new Date(currentYear, currentMonth, 1));
+
+    for (let i = 0; i < startingDay; i++) {
+      const emptyCell = document.createElement('div');
+      emptyCell.className = 'day-cell empty';
+      grid.appendChild(emptyCell);
+    }
+
+    for (let day = 1; day <= lastDay; day++) {
+      const dateKey = `${currentYear}-${String(currentMonth+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+      const cellDate = new Date(currentYear, currentMonth, day);
+      if (day > 1 && (startingDay + day - 1) % 7 === 0) addKw(grid, cellDate);
+      const dayOfWeek = cellDate.getDay();
+
+      const ft = isFeiertag(day, currentMonth+1, currentYear);
+      const fr = isFerien(day, currentMonth+1, currentYear);
+      const isFrei = freiData[dateKey] === true;
+
+      let cellClass = 'day-cell';
+      if (dayOfWeek === 6) cellClass += ' is-samstag';
+      if (dayOfWeek === 0) cellClass += ' is-sonntag';
+      if (ft) cellClass += ' is-feiertag-cell';
+      if (isFrei) cellClass += ' is-frei';
+      if (fr) cellClass += ' is-ferien';
+      if (dateKey === formatDateKey(new Date())) cellClass += ' is-today';
+
+      const assigned = calendarData[dateKey] || [];
+      if (focusedCategory !== null && !assigned.includes(focusedCategory)) {
+        cellClass += ' dimmed';
+      }
+
+      const cell = document.createElement('div');
+      cell.className = cellClass;
+      cell.dataset.key = dateKey;
+
+      const dayHeader = document.createElement('div');
+      dayHeader.className = 'day-header';
+
+      let numClass = 'day-number';
+      if (ft && fr) numClass += ' feiertag-ferien';
+      else if (ft) numClass += ' feiertag';
+      else if (fr) numClass += ' ferien';
+      if (dayOfWeek === 6) numClass += ' sa';
+      if (dayOfWeek === 0) numClass += ' so';
+
+      const dayNum = document.createElement('div');
+      dayNum.className = numClass;
+      dayNum.textContent = day;
+      dayHeader.appendChild(dayNum);
+
+      const headerRight = document.createElement('div');
+      headerRight.style.cssText = 'display:flex; gap:4px; align-items:center;';
+
+      if (dayNotes[dateKey]) {
+        const noteIcon = document.createElement('span');
+        noteIcon.className = 'note-indicator';
+        noteIcon.textContent = '📝';
+        headerRight.appendChild(noteIcon);
+      }
+
+      const matchingBdays = birthDays.filter(b => bdayOn(b, day, currentMonth + 1, currentYear));
+      markBday(cell, matchingBdays, day, currentMonth + 1, currentYear, headerRight);
+
+      dayHeader.appendChild(headerRight);
+      cell.appendChild(dayHeader);
+
+      const badgesContainer = document.createElement('div');
+      badgesContainer.className = 'task-badges';
+
+      assigned.forEach(taskIdx => {
+        if (taskNames[taskIdx] && taskFilters[taskIdx] !== false) {
+          const badge = document.createElement('div');
+          badge.className = 'badge';
+          badge.style.backgroundColor = COLORS[taskIdx];
+          const time = taskTimes[`${dateKey}_${taskIdx}`] ? ` (${taskTimes[`${dateKey}_${taskIdx}`]})` : '';
+          badge.textContent = taskNames[taskIdx] + time;
+          badgesContainer.appendChild(badge);
+        }
+      });
+
+      cell.appendChild(badgesContainer);
+      cell.addEventListener('click', () => openDayModal(dateKey, day, matchingBdays));
+      grid.appendChild(cell);
+    }
+
+    container.appendChild(grid);
+  }
+
+  function renderWeekView(container) {
+    const grid = document.createElement('div');
+    grid.className = 'calendar-grid';
+
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(currentWeekStart);
+      d.setDate(d.getDate() + i);
+      const dateKey = formatDateKey(d);
+      
+      const day = d.getDate();
+      const month = d.getMonth() + 1;
+      const year = d.getFullYear();
+      const dayOfWeek = d.getDay();
+
+      const ft = isFeiertag(day, month, year);
+      const fr = isFerien(day, month, year);
+      const isFrei = freiData[dateKey] === true;
+
+      let cellClass = 'day-cell';
+      if (dayOfWeek === 6) cellClass += ' is-samstag';
+      if (dayOfWeek === 0) cellClass += ' is-sonntag';
+      if (ft) cellClass += ' is-feiertag-cell';
+      if (isFrei) cellClass += ' is-frei';
+      if (fr) cellClass += ' is-ferien';
+      if (dateKey === formatDateKey(new Date())) cellClass += ' is-today';
+
+      const cell = document.createElement('div');
+      cell.className = cellClass;
+      cell.dataset.key = dateKey;
+      if (focusedCategory !== null && !(calendarData[dateKey] || []).includes(focusedCategory)) cell.classList.add('dimmed');
+      cell.style.minHeight = '300px';
+
+      const dayHeader = document.createElement('div');
+      dayHeader.className = 'day-header';
+
+      let numClass = 'day-number';
+      if (ft && fr) numClass += ' feiertag-ferien';
+      else if (ft) numClass += ' feiertag';
+      else if (fr) numClass += ' ferien';
+      if (dayOfWeek === 6) numClass += ' sa';
+      if (dayOfWeek === 0) numClass += ' so';
+
+      const titleDiv = document.createElement('div');
+      titleDiv.className = numClass;
+      titleDiv.style.fontSize = '0.9rem';
+      titleDiv.innerHTML = `<b>${d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' })}</b>`;
+      dayHeader.appendChild(titleDiv);
+
+      const headerRight = document.createElement('div');
+      headerRight.style.cssText = 'display:flex; gap:4px; align-items:center;';
+
+      if (dayNotes[dateKey]) {
+        const noteIcon = document.createElement('span');
+        noteIcon.className = 'note-indicator';
+        noteIcon.textContent = '📝';
+        headerRight.appendChild(noteIcon);
+      }
+
+      const matchingBdays = birthDays.filter(b => bdayOn(b, day, month, year));
+      markBday(cell, matchingBdays, day, month, year, headerRight);
+
+      dayHeader.appendChild(headerRight);
+      cell.appendChild(dayHeader);
+      if (cell._bn) cell._bn.forEach(([ic, t, col]) => { const x = document.createElement('div'); x.style.cssText = 'font-size:.75rem;font-weight:600;color:' + col + ';'; x.textContent = ic + ' ' + t; cell.appendChild(x); });
+      if (ft) {
+        const ftDiv = document.createElement('div');
+        ftDiv.style.cssText = 'font-size:0.75rem; color:#ef4444; font-weight:bold; margin-top:2px;';
+        ftDiv.textContent = getFeiertagName(day, month, year);
+        cell.appendChild(ftDiv);
+      }
+
+      if (dayNotes[dateKey]) {
+        const noteDiv = document.createElement('div');
+        noteDiv.style.cssText = 'font-size:0.75rem; background:var(--inset); padding:4px; border-radius:4px; margin-top:4px;';
+        noteDiv.textContent = '📝 ' + dayNotes[dateKey];
+        cell.appendChild(noteDiv);
+      }
+
+      const assigned = calendarData[dateKey] || [];
+      const badgesContainer = document.createElement('div');
+      badgesContainer.className = 'task-badges';
+      badgesContainer.style.maxHeight = '220px';
+
+      assigned.forEach(taskIdx => {
+        if (taskNames[taskIdx] && taskFilters[taskIdx] !== false) {
+          const badge = document.createElement('div');
+          badge.className = 'badge';
+          badge.style.backgroundColor = COLORS[taskIdx];
+          const time = taskTimes[`${dateKey}_${taskIdx}`] ? ` (${taskTimes[`${dateKey}_${taskIdx}`]})` : '';
+          badge.textContent = taskNames[taskIdx] + time;
+          badgesContainer.appendChild(badge);
+        }
+      });
+
+      cell.appendChild(badgesContainer);
+      cell.addEventListener('click', () => openDayModal(dateKey, day, matchingBdays));
+      grid.appendChild(cell);
+    }
+
+    container.appendChild(grid);
+  }
+
+  function renderYearView(container) {
+    const yearGrid = document.createElement('div');
+    yearGrid.className = 'year-grid';
+
+    for (let m = 0; m < 12; m++) {
+      const monthBox = document.createElement('div');
+      monthBox.className = 'year-month-box';
+      
+      const title = document.createElement('div');
+      title.className = 'year-month-title';
+      const nf = Object.keys(freiData).filter(k => k.startsWith(`${currentYear}-${String(m + 1).padStart(2, '0')}-`)).length;
+      title.textContent = monthNames[m] + (nf ? ` · ${nf} frei` : '');
+      title.addEventListener('click', () => {
+        currentMonth = m;
+        currentView = 'month';
+        document.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById('viewMonth').classList.add('active');
+        updateSelects();
+        renderMainView();
+      });
+      monthBox.appendChild(title);
+
+      const miniGrid = document.createElement('div');
+      miniGrid.className = 'year-month-mini-grid';
+
+      const weekdays = ['M', 'D', 'M', 'D', 'F', 'S', 'S'];
+      weekdays.forEach((w, idx) => {
+        const lbl = document.createElement('div');
+        lbl.style.fontWeight = 'bold';
+        lbl.style.color = idx === 5 ? '#a855f7' : (idx === 6 ? '#ef4444' : 'var(--text-muted)');
+        lbl.textContent = w;
+        miniGrid.appendChild(lbl);
+      });
+
+      const firstDay = new Date(currentYear, m, 1);
+      const lastDay = new Date(currentYear, m + 1, 0).getDate();
+      let startingDay = firstDay.getDay() - 1; if (startingDay === -1) startingDay = 6;
+
+      for (let i = 0; i < startingDay; i++) {
+        const emptyCell = document.createElement('div');
+        miniGrid.appendChild(emptyCell);
+      }
+
+      for (let d = 1; d <= lastDay; d++) {
+        const dateKey = `${currentYear}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+        const cellDate = new Date(currentYear, m, d);
+        const dayOfWeek = cellDate.getDay();
+
+        const ft = isFeiertag(d, m+1, currentYear);
+        const fr = isFerien(d, m+1, currentYear);
+        const isFrei = freiData[dateKey] === true;
+
+        const dayCell = document.createElement('div');
+        let dayClass = 'year-day-cell';
+        if (dayOfWeek === 6) dayClass += ' is-samstag';
+        if (dayOfWeek === 0) dayClass += ' is-sonntag';
+        if (ft) dayClass += ' is-feiertag-cell';
+        if (isFrei) dayClass += ' is-frei';
+        if (fr) dayClass += ' is-ferien';
+        if (dateKey === formatDateKey(new Date())) dayClass += ' is-today';
+        const dim = focusedCategory !== null && !(calendarData[dateKey] || []).includes(focusedCategory);
+
+        dayCell.className = dayClass + (dim ? ' dimmed' : '');
+        dayCell.dataset.key = dateKey;
+
+        const numSpan = document.createElement('span');
+        numSpan.textContent = d;
+        if (ft && fr) {
+          numSpan.className = 'day-number feiertag-ferien';
+        } else if (ft) {
+          numSpan.className = 'day-number feiertag';
+        } else if (fr) {
+          numSpan.className = '';
+        }
+        dayCell.appendChild(numSpan);
+
+        const as = (calendarData[dateKey] || []).filter(i => taskNames[i] && taskFilters[i] !== false);
+        if (as.length) {
+          const w = document.createElement('div'); w.className = 'bday-dots';
+          as.slice(0, 4).forEach(i => { const sp = document.createElement('span'); sp.className = 'bday-dot'; sp.style.cssText = `width:5px;height:5px;background:${COLORS[i]}`; w.appendChild(sp); });
+          dayCell.appendChild(w);
+        }
+        const matchingBdays = birthDays.filter(b => bdayOn(b, d, m + 1, currentYear));
+        markBday(dayCell, matchingBdays, d, m + 1, currentYear, dayCell);
+
+        dayCell.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openDayModal(dateKey, d, matchingBdays);
+        });
+
+        miniGrid.appendChild(dayCell);
+      }
+
+      monthBox.appendChild(miniGrid);
+      yearGrid.appendChild(monthBox);
+    }
+
+    container.appendChild(yearGrid);
+  }
+
+  let activeModalDateKey = null;
+
+  function openDayModal(dateKey, day, matchingBdays) {
+    activeModalDateKey = dateKey;
+    const list = document.getElementById('modalTaskList');
+    const bdayInfo = document.getElementById('modalBdayInfo');
+    const feiertagInfo = document.getElementById('modalFeiertagInfo');
+    const freiChk = document.getElementById('modalFreiCheckbox');
+    const noteText = document.getElementById('modalNoteText');
+
+    list.innerHTML = ''; bdayInfo.innerHTML = ''; feiertagInfo.innerHTML = '';
+
+    const [y, m, dNum] = dateKey.split('-').map(Number);
+    document.getElementById('modalDateTitle').textContent = `${dNum}. ${monthNames[m-1]} ${y}`;
+
+    const ftName = getFeiertagName(dNum, m, y);
+    if (ftName) feiertagInfo.innerHTML = `🎉 Feiertag: ${ftName}`;
+
+    if (matchingBdays && matchingBdays.length > 0) {
+      matchingBdays.forEach(b => {
+        const bText = formatBdayText(b, y);
+        const gen = getGeneration(b.year);
+        const genText = gen ? ` <span style="font-size:0.75rem; opacity:0.8;">(${gen})</span>` : '';
+        const div = document.createElement('div');
+        div.innerHTML = `🎂 <span style="color:var(--bday)">${esc(bText)}</span>${genText}`;
+        bdayInfo.appendChild(div);
+      });
+    }
+
+    if (dNum === 7 && m === 10 && y >= 2026) { const dd = document.createElement('div'); dd.textContent = '🎂 ' + jt(y); bdayInfo.appendChild(dd); }
+    const ferName = getFerienName(dNum, m, y);
+    const fzr = freiRanges.find(r => r.name && dateKey >= r.start && dateKey <= r.end);
+    document.getElementById('modalFerienInfo').textContent = [ferName && '☀️ ' + ferName, fzr && '🏖️ ' + fzr.name].filter(Boolean).join(' · ');
+    const gdi = document.getElementById('modalGdInfo'); gdi.innerHTML = '';
+    if (showGd) GEDENKTAGE.filter(h => h.day === dNum && h.month === m).forEach(h => { const x = document.createElement('div'); x.style.color = h.color; x.textContent = '◆ ' + h.name; gdi.appendChild(x); });
+    freiChk.checked = freiData[dateKey] === true;
+    pushUndo();
+    freiChk.onchange = () => { if (freiChk.checked) freiData[dateKey] = true; else delete freiData[dateKey]; saveData(); };
+    noteText.value = dayNotes[dateKey] || '';
+    noteText.oninput = () => { const v = noteText.value.trim(); if (v) dayNotes[dateKey] = v; else delete dayNotes[dateKey]; saveData(); };
+
+    taskNames.forEach((name, idx) => {
+      if (name) {
+        const tasks = calendarData[dateKey] || [];
+        const isChecked = tasks.includes(idx);
+        const savedTime = taskTimes[`${dateKey}_${idx}`] || '';
+
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex; align-items:center; gap:8px; font-size:0.85rem;';
+        row.innerHTML = `
+          <input type="checkbox" class="task-chk" data-idx="${idx}" ${isChecked ? 'checked' : ''}>
+          <span style="width:10px; height:10px; border-radius:50%; background:${COLORS[idx]}"></span>
+          <span style="flex:1;">${esc(name)}</span>
+          <input type="time" class="task-time" data-idx="${idx}" value="${savedTime}" style="padding:2px 4px;">
+        `;
+
+        row.querySelector('.task-chk').addEventListener('change', (e) => {
+          let current = calendarData[dateKey] || [];
+          if (e.target.checked) { if (!current.includes(idx)) current.push(idx); }
+          else { current = current.filter(t => t !== idx); }
+          if (current.length) calendarData[dateKey] = current; else delete calendarData[dateKey];
+          saveData();
+        });
+
+        row.querySelector('.task-time').addEventListener('change', (e) => {
+          if (e.target.value) taskTimes[`${dateKey}_${idx}`] = e.target.value;
+          else delete taskTimes[`${dateKey}_${idx}`];
+          saveData();
+        });
+
+        list.appendChild(row);
+      }
+    });
+
+    document.getElementById('dayModal').classList.add('active');
+    document.getElementById('btnCloseModal').focus();
+  }
+
+  function closeModal() {
+    document.getElementById('dayModal').classList.remove('active');
+    activeModalDateKey = null; renderMainView();
+  }
+
+  function updateCountdown() {
+    const box = document.getElementById('countdownBox');
+    const t = new Date(); t.setHours(0, 0, 0, 0);
+    const lab = n => n === 0 ? 'heute' : n === 1 ? 'morgen' : `in ${n} Tagen`;
+    let bd = null, ft = null, fr = null;
+    birthDays.forEach(b => {
+      for (const y of [t.getFullYear(), t.getFullYear() + 1]) {
+        const n = Math.round((new Date(y, b.month - 1, (b.month === 2 && b.day === 29 && !isLeap(y)) ? 28 : b.day) - t) / 864e5);
+        if (n >= 0) { if (!bd || n < bd[0]) bd = [n, formatBdayText(b, y)]; break; }
+      }
+    });
+    for (let i = 0; i < 400 && (!ft || !fr); i++) {
+      const d = new Date(t.getFullYear(), t.getMonth(), t.getDate() + i);
+      if (!ft) { const n = getFeiertagName(d.getDate(), d.getMonth() + 1, d.getFullYear()); if (n) ft = [i, n]; }
+      if (!fr && freiData[formatDateKey(d)]) fr = [i, 'Frei'];
+    }
+    const lines = [];
+    if (bd) lines.push(`🎂 ${bd[1]} ${lab(bd[0])}`);
+    if (ft) lines.push(`🎉 ${ft[1]} ${lab(ft[0])}`);
+    if (fr) lines.push(`🏖️ ${fr[1]} ${lab(fr[0])}`);
+    box.style.whiteSpace = 'pre-line';
+    box.textContent = lines.length ? lines.join('\n') : 'Keine anstehenden Ereignisse';
+  }
+
+  function handleSearch(e) {
+    const box = document.getElementById('searchResults');
+    const q = e.target.value.toLowerCase().trim();
+    box.innerHTML = '';
+    if (!q) { box.style.display = 'none'; return; }
+    const res = [], tk = formatDateKey(new Date()), yr = new Date().getFullYear();
+    Object.keys(dayNotes).forEach(k => { if (dayNotes[k].toLowerCase().includes(q)) res.push([k, '📝 ' + dayNotes[k]]); });
+    Object.keys(calendarData).forEach(k => calendarData[k].forEach(i => { if ((taskNames[i] || '').toLowerCase().includes(q)) res.push([k, '● ' + taskNames[i]]); }));
+    birthDays.forEach(b => { if (b.name.toLowerCase().includes(q)) res.push([`${yr}-${String(b.month).padStart(2, '0')}-${String(b.day).padStart(2, '0')}`, '🎂 ' + b.name]); });
+    GEDENKTAGE.forEach(h => { if (h.name.toLowerCase().includes(q)) res.push([`${yr}-${String(h.month).padStart(2, '0')}-${String(h.day).padStart(2, '0')}`, '◆ ' + h.name]); });
+    res.sort((a, b) => a[0] < b[0] ? -1 : 1);
+    const i0 = res.findIndex(r => r[0] >= tk);
+    const list = i0 < 0 ? res.slice(-30) : res.slice(i0, i0 + 30);
+    if (!list.length) { const n = document.createElement('div'); n.textContent = 'Keine Treffer'; box.appendChild(n); }
+    list.forEach(([k, txt]) => {
+      const row = document.createElement('div');
+      row.textContent = `${k.split('-').reverse().join('.')} – ${txt}`;
+      row.addEventListener('click', () => {
+        const [y, m, d] = k.split('-').map(Number);
+        currentYear = Math.max(2026, y); currentMonth = m - 1;
+        if (currentView === 'week') currentWeekStart = mondayOf(new Date(y, m - 1, d));
+        updateSelects(); renderMainView(); box.style.display = 'none';
+      });
+      box.appendChild(row);
+    });
+    box.style.display = 'block';
+  }
+
+  function exportIcs() {
+    const nl = '\r\n', e = x => String(x).replace(/[\\;,]/g, '\\$&').replace(/\n/g, '\\n');
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+    const next = k => { const [y, m, d] = k.split('-').map(Number); return formatDateKey(new Date(y, m - 1, d + 1)).replace(/-/g, ''); };
+    const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Kalender//DE'];
+    Object.keys(calendarData).forEach(k => calendarData[k].forEach(i => {
+      if (!taskNames[i]) return;
+      const t = taskTimes[`${k}_${i}`], c = k.replace(/-/g, '');
+      L.push('BEGIN:VEVENT', `UID:${k}-${i}@kalender-pro`, `DTSTAMP:${stamp}`, `SUMMARY:${e(taskNames[i])}`);
+      if (t) L.push(`DTSTART:${c}T${t.replace(':', '')}00`, `DTEND:${c}T${t.replace(':', '')}00`);
+      else L.push(`DTSTART;VALUE=DATE:${c}`, `DTEND;VALUE=DATE:${next(k)}`);
+      if (dayNotes[k]) L.push(`DESCRIPTION:${e(dayNotes[k])}`);
+      L.push('END:VEVENT');
+    }));
+    birthDays.forEach((b, i) => {
+      const k = `${b.year || new Date().getFullYear()}-${String(b.month).padStart(2, '0')}-${String(b.day).padStart(2, '0')}`;
+      L.push('BEGIN:VEVENT', `UID:bday-${i}-${b.name.length}@kalender-pro`, `DTSTAMP:${stamp}`, `SUMMARY:${e('🎂 ' + b.name)}`,
+        `DTSTART;VALUE=DATE:${k.replace(/-/g, '')}`, `DTEND;VALUE=DATE:${next(k)}`, 'RRULE:FREQ=YEARLY', 'END:VEVENT');
+    });
+    L.push('END:VCALENDAR');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([L.join(nl)], { type: 'text/calendar' }));
+    link.download = 'kalender_export.ics';
+    link.click();
+  }
+
+  function saveBday() {
+    pushUndo();
+    const name = document.getElementById('bdayName').value.trim();
+    const day = parseInt(document.getElementById('bdayDay').value);
+    const month = parseInt(document.getElementById('bdayMonth').value);
+    const yearVal = parseInt(document.getElementById('bdayYear').value);
+    const year = !isNaN(yearVal) && yearVal > 1900 ? yearVal : null;
+    const color = document.getElementById('bdayColor').value;
+
+    if (!name || isNaN(day) || day < 1 || day > [31,29,31,30,31,30,31,31,30,31,30,31][month - 1]) return alert("Bitte gültigen Namen und ein Datum eingeben, das es gibt.");
+
+    if (editingBdayIndex !== null) {
+      birthDays[editingBdayIndex] = { name, day, month, year, color };
+    } else {
+      birthDays.push({ name, day, month, year, color });
+    }
+
+    saveData(); 
+    resetBdayForm();
+    renderBdaysList(); 
+    renderMainView();
+  }
+
+  function editBday(idx) {
+    const b = birthDays[idx];
+    if (!b) return;
+
+    editingBdayIndex = idx;
+    document.getElementById('bdayFormTitle').textContent = "✏️ Geburtstag bearbeiten";
+    document.getElementById('bdayName').value = b.name;
+    document.getElementById('bdayDay').value = b.day;
+    document.getElementById('bdayMonth').value = b.month;
+    document.getElementById('bdayYear').value = b.year || '';
+    document.getElementById('bdayColor').value = b.color || '#ec4899'; syncBdayBtn();
+
+    document.getElementById('btnAddBday').textContent = "Änderung speichern";
+    document.getElementById('btnCancelEditBday').style.display = "inline-block";
+  }
+
+  function resetBdayForm() {
+    editingBdayIndex = null;
+    document.getElementById('bdayFormTitle').textContent = "🎂 Geburtstag eintragen";
+    document.getElementById('bdayName').value = ''; 
+    document.getElementById('bdayDay').value = '';
+    document.getElementById('bdayYear').value = '';
+    document.getElementById('bdayColor').value = '#ec4899'; syncBdayBtn();
+
+    document.getElementById('btnAddBday').textContent = "Geburtstag speichern";
+    document.getElementById('btnCancelEditBday').style.display = "none";
+  }
+
+  function renderBdaysList() {
+    const container = document.getElementById('bdayList');
+    container.innerHTML = '';
+    const today = new Date();
+
+    birthDays.forEach((b, idx) => {
+      const item = document.createElement('div');
+      item.style.cssText = 'display:flex; justify-content:space-between; align-items:center; background:var(--inset); padding:4px 8px; border-radius:6px;';
+      
+      const dStr = String(b.day).padStart(2, '0');
+      const mStr = String(b.month).padStart(2, '0');
+      const yStr = b.year ? String(b.year) : '----';
+      const fullDateStr = `${dStr}.${mStr}.${yStr}`;
+      
+      let ageStr = '';
+      if (b.year) {
+        const exactAge = getExactCurrentAge(b, today);
+        ageStr = `${exactAge} Jahre`;
+      } else {
+        ageStr = `unbekannt`;
+      }
+
+      const label = `${esc(b.name)} (${ageStr}) – ${fullDateStr}`;
+
+      item.innerHTML = `
+        <span>🎂 ${label}</span>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <span style="cursor:pointer; font-size:0.8rem;" onclick="editBday(${idx})" title="Bearbeiten">✏️</span>
+          <span style="cursor:pointer; color:#ef4444; font-weight:bold;" onclick="removeBday(${idx})" title="Löschen">×</span>
+        </div>
+      `;
+      container.appendChild(item);
+    });
+  }
+
+  window.editBday = editBday;
+
+  window.removeBday = function(idx) {
+    pushUndo();
+    if (editingBdayIndex === idx) resetBdayForm();
+    birthDays.splice(idx, 1);
+    saveData(); renderBdaysList(); renderMainView();
+  };
+
+  function addFreiRange() {
+    pushUndo();
+    const startVal = document.getElementById('freiStart').value;
+    const endVal = document.getElementById('freiEnd').value;
+    if (!startVal || !endVal) return alert("Bitte Start- und Enddatum wählen.");
+
+    const start = new Date(startVal); const end = new Date(endVal);
+    if (start > end) return alert("Startdatum muss vor Enddatum liegen.");
+
+    freiRanges.push({ start: startVal, end: endVal, name: document.getElementById('freiName').value.trim() });
+    document.getElementById('freiName').value = '';
+    let curr = new Date(start);
+    while (curr <= end) {
+      if (formatDateKey(curr) >= START_KEY) freiData[formatDateKey(curr)] = true;
+      curr.setDate(curr.getDate() + 1);
+    }
+    saveData(); renderFreiRangesList(); renderMainView();
+  }
+
+  function renderFreiRangesList() {
+    const container = document.getElementById('freiRangesList');
+    container.innerHTML = '';
+    freiRanges.forEach((r, idx) => {
+      const item = document.createElement('div');
+      item.style.cssText = 'display:flex; justify-content:space-between; align-items:center; background:rgb(16, 37, 83); border:1px solid #3b82f6; padding:4px 8px; border-radius:6px; color:#fff;';
+      item.innerHTML = `<span>🏖️ ${r.name ? esc(r.name) + ': ' : ''}${r.start} bis ${r.end}</span><span style="cursor:pointer; color:#ef4444; font-weight:bold;" onclick="removeFreiRange(${idx})">×</span>`;
+      container.appendChild(item);
+    });
+  }
+
+  window.removeFreiRange = function(idx) {
+    pushUndo();
+    const r = freiRanges[idx];
+    if (r) {
+      let curr = new Date(r.start); const end = new Date(r.end);
+      while (curr <= end) { delete freiData[formatDateKey(curr)]; curr.setDate(curr.getDate() + 1); }
+      freiRanges.splice(idx, 1);
+      saveData(); renderFreiRangesList(); renderMainView();
+    }
+  };
+
+  function handleRhythmus(isAdd) {
+    const taskIdx = parseInt(document.getElementById('rhythmusTaskSelect').value);
+    if (isNaN(taskIdx)) return alert("Bitte wähle eine Aufgabe.");
+    const type = document.getElementById('rhythmusType').value;
+    const p = v => { const [y, m, d] = v.split('-').map(Number); return new Date(y, m - 1, d); };
+    let start, end;
+    if (type === 'month') { start = new Date(currentYear, currentMonth, 1); end = new Date(currentYear, currentMonth + 1, 0); }
+    else {
+      const sv = document.getElementById('rhythmusStart').value;
+      if (!sv) return alert("Bitte Startdatum wählen.");
+      start = p(sv);
+      if (document.getElementById('rhythmusLimit').checked) {
+        const ev = document.getElementById('rhythmusEnd').value;
+        if (!ev) return alert("Bitte Enddatum wählen.");
+        end = p(ev);
+      } else end = new Date(start.getFullYear() + 3, start.getMonth(), start.getDate());
+    }
+    if (start > end) return alert("Startdatum muss vor Enddatum liegen.");
+    const dows = Array.from(document.querySelectorAll('.dow-chk:checked')).map(cb => +cb.value);
+    if (type === 'dow' && !dows.length) return alert("Bitte mindestens einen Wochentag wählen.");
+    const n = Math.max(1, parseInt(document.getElementById('intervalDays').value) || 1);
+    const a = Math.max(1, parseInt(document.getElementById('shiftActive').value) || 1);
+    const f = Math.max(1, parseInt(document.getElementById('shiftFree').value) || 1);
+    pushUndo();
+    for (let i = 0, d = new Date(start); d <= end; i++, d.setDate(d.getDate() + 1)) {
+      const hit = type === 'month' || (type === 'dow' && dows.includes(d.getDay())) || (type === 'interval' && i % n === 0) || (type === 'shift' && i % (a + f) < a);
+      if (!hit) continue;
+      if (isAdd) addTaskToKey(formatDateKey(d), taskIdx); else removeTaskFromKey(formatDateKey(d), taskIdx);
+    }
+    saveData(); renderMainView();
+  }
+
+  function addTaskToKey(key, taskIdx) {
+    if (key < START_KEY) return;
+    let tasks = calendarData[key] || [];
+    if (!tasks.includes(taskIdx)) { tasks.push(taskIdx); calendarData[key] = tasks; }
+  }
+
+  function removeTaskFromKey(key, taskIdx) {
+    if (calendarData[key]) {
+      calendarData[key] = calendarData[key].filter(t => t !== taskIdx);
+      if (calendarData[key].length === 0) delete calendarData[key];
+    }
+  }
+
+  function formatDateKey(d) {
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  }
+
+  function showStats() {
+    document.getElementById('statsYear').textContent = currentYear;
+    const list = document.getElementById('statsList'); list.innerHTML = '';
+    const yr = currentYear, n = COLORS.length;
+    const tally = y => {
+      const c = Array(n).fill(0), w = Array(n).fill(0), mo = Array(12).fill(0), fr = Array(12).fill(0);
+      Object.keys(calendarData).forEach(k => {
+        if (!k.startsWith(y + '-')) return;
+        const [yy, m, d] = k.split('-').map(Number), dw = new Date(yy, m - 1, d).getDay(), off = dw === 0 || dw === 6 || getFeiertagName(d, m, yy);
+        calendarData[k].forEach(i => { c[i]++; if (off) w[i]++; mo[m - 1]++; });
+      });
+      Object.keys(freiData).forEach(k => { if (k.startsWith(y + '-')) fr[+k.split('-')[1] - 1]++; });
+      return { c, w, mo, fr };
+    };
+    const cur = tally(yr), prev = tally(yr - 1);
+    taskNames.forEach((name, i) => {
+      if (!name) return;
+      const diff = cur.c[i] - prev.c[i], it = document.createElement('div'); it.className = 'stats-item';
+      it.innerHTML = `<span><span style="color:${COLORS[i]}">●</span> ${esc(name)}<br><small style="color:var(--text-muted)">${cur.w[i]} an Sa/So/Feiertag · ${diff >= 0 ? '+' : ''}${diff} zum Vorjahr</small></span> <b>${cur.c[i]} Tage</b>`;
+      list.appendChild(it);
+    });
+    const fi = document.createElement('div'); fi.className = 'stats-item';
+    fi.innerHTML = `<span>🏖️ Frei</span> <b>${cur.fr.reduce((a, b) => a + b, 0)} Tage</b>`; list.appendChild(fi);
+    const mx = Math.max(1, ...cur.mo, ...cur.fr), bars = document.createElement('div');
+    bars.style.cssText = 'display:flex;gap:4px;align-items:flex-end;height:96px;margin-top:10px;';
+    'JFMAMJJASOND'.split('').forEach((l, i) => {
+      const col = document.createElement('div');
+      col.style.cssText = 'flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;font-size:.65rem;color:var(--text-muted);';
+      col.title = `${monthNames[i]}: ${cur.mo[i]} Einträge, ${cur.fr[i]} Frei-Tage`;
+      col.innerHTML = `<div style="display:flex;gap:2px;align-items:flex-end;"><div style="width:6px;height:${cur.mo[i] / mx * 60}px;background:var(--accent);"></div><div style="width:6px;height:${cur.fr[i] / mx * 60}px;background:#60a5fa;opacity:.6;"></div></div>${l}`;
+      bars.appendChild(col);
+    });
+    const cap = document.createElement('small'); cap.style.color = 'var(--text-muted)'; cap.textContent = 'Balken pro Monat: Einträge (kräftig) · Frei-Tage (hell)';
+    list.append(bars, cap);
+    document.getElementById('statsModal').classList.add('active');
+  }
+
+  function saveData() {
+    localStorage.setItem('cal_pro_taskNames', JSON.stringify(taskNames));
+    localStorage.setItem('cal_pro_colors', JSON.stringify(COLORS));
+    localStorage.setItem('cal_pro_filters', JSON.stringify(taskFilters));
+    localStorage.setItem('cal_pro_data', JSON.stringify(calendarData));
+    localStorage.setItem('cal_pro_times', JSON.stringify(taskTimes));
+    localStorage.setItem('cal_pro_notes', JSON.stringify(dayNotes));
+    localStorage.setItem('cal_pro_frei', JSON.stringify(freiData));
+    localStorage.setItem('cal_pro_frei_ranges', JSON.stringify(freiRanges));
+    localStorage.setItem('cal_pro_bdays', JSON.stringify(birthDays));
+  }
+
+  init();
+</script>
+</body>
+</html>
