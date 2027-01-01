@@ -285,6 +285,12 @@ body[data-season="silvester"]:not(.no-fx) { --accent: rgb(217,119,6); --card-bor
   @media print { #fxLayer { display: none; } body[data-season] { background-image: none !important; } }
 .before-start { opacity: 0.28; pointer-events: none; background-image: none !important; box-shadow: none !important; animation: none !important; }
   .before-start .deco, .before-start .gd-marks, .before-start .task-badges { display: none; }
+#fxLayer { z-index: -1; }
+  @media (max-width: 600px) {
+    .more .panel { position: fixed; top: auto; left: 12px; right: 12px; min-width: 0; }
+    #fxLayer span:nth-child(even) { display: none; }
+    #fxLayer span { font-size: 16px !important; }
+  }
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><meta name="theme-color" content="#0f172a">
 </head>
