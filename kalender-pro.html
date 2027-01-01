@@ -352,6 +352,7 @@ body[data-season="silvester"]:not(.no-fx) { --accent: rgb(217,119,6); --card-bor
         <input type="number" id="bdayYear" placeholder="Jahr (opt)" style="width:80px;" min="1900" max="2100">
         <input type="hidden" id="bdayColor" value="#e6b422">
       </div>
+      <label style="font-size:0.8rem; display:flex; gap:6px; align-items:center; cursor:pointer;"><input type="checkbox" id="bdayOwn"> Das ist mein eigener Geburtstag</label>
       <div style="display:flex; gap:6px;">
         <button id="btnAddBday" style="flex:1;">Geburtstag speichern</button>
         <button id="btnCancelEditBday" style="display:none; background:#ef4444; width:80px;">Abbrechen</button>
@@ -649,8 +650,8 @@ body[data-season="silvester"]:not(.no-fx) { --accent: rgb(217,119,6); --card-bor
     const s = seasonFor(d, m, y);
     if (s) return { ...s, hi: GREET[s.name] || '' };
     if (d === 7 && m === 10 && y >= 2026) return { key: 'jahrestag', icon: '🎂', hi: y > 2026 ? `${y - 2026}. Jahrestag – der Kalender feiert!` : 'Der Kalender startet heute!' };
-    const b = birthDays.find(x => bdayOn(x, d, m, y));
-    return b ? { key: 'geburtstag', icon: '🎉', hi: 'Alles Gute, ' + b.name + '!' } : null;
+    const b = birthDays.find(x => x.own && bdayOn(x, d, m, y)) || birthDays.find(x => bdayOn(x, d, m, y));
+    return b ? { key: 'geburtstag', icon: b.own ? '🥳' : '🎉', hi: b.own ? (b.year ? `Alles Gute zum ${y - b.year}. Geburtstag!` : 'Alles Gute zum Geburtstag!') : 'Alles Gute, ' + b.name + '!' } : null;
   }
   function buildFx(st) {
     const old = document.getElementById('fxLayer'); if (old) old.remove();
@@ -679,7 +680,7 @@ body[data-season="silvester"]:not(.no-fx) { --accent: rgb(217,119,6); --card-bor
     const sd = seasonFor(d, m, y);
     if (sd) { cell.classList.add('season-' + sd.key); cell.title = (cell.title ? cell.title + '\n' : '') + sd.icon + ' ' + sd.name; }
     if (bd.length || special) cell.classList.add('bday-fx');
-    const decos = [...(bd.length || special ? ['🎂'] : []), ...(sd ? [sd.icon] : [])];
+    const decos = [...(bd.length || special ? [bd.some(b => b.own) ? '🥳' : '🎂'] : []), ...(sd ? [sd.icon] : [])];
     if (decos.length && host) { const sp = document.createElement('span'); sp.className = 'deco'; sp.textContent = decos.join(''); host.appendChild(sp); }
     cell._bn = items;
   }
@@ -908,9 +909,9 @@ body[data-season="silvester"]:not(.no-fx) { --accent: rgb(217,119,6); --card-bor
     if (b.year) {
       const age = targetYear - b.year;
       const crown = isRoundAge(age) ? ' 👑' : '';
-      return `${b.name} wird ${age}${crown}`;
+      return b.own ? `Du wirst ${age} Jahre alt${crown}` : `${b.name} wird ${age}${crown}`;
     }
-    return b.name;
+    return b.own ? 'Dein Geburtstag' : b.name;
   }
 
   // Berechnet das exakte aktuelle Alter der Person basierend auf dem heutigen Datum
@@ -1042,7 +1043,7 @@ body[data-season="silvester"]:not(.no-fx) { --accent: rgb(217,119,6); --card-bor
             dayNotes = json.dayNotes || {};
             freiData = json.freiData || {};
             freiRanges = (json.freiRanges || []).filter(r => r && /^\d{4}-\d\d-\d\d$/.test(r.start) && /^\d{4}-\d\d-\d\d$/.test(r.end));
-            birthDays = (json.birthDays || []).filter(b => b && typeof b.name === 'string').map(b => ({ name: b.name, day: +b.day, month: +b.month, year: b.year ? +b.year : null, color: /^#[0-9a-f]{6}$/i.test(b.color) ? b.color : '#ec4899' }));
+            birthDays = (json.birthDays || []).filter(b => b && typeof b.name === 'string').map(b => ({ name: b.name, day: +b.day, month: +b.month, year: b.year ? +b.year : null, own: !!b.own, color: /^#[0-9a-f]{6}$/i.test(b.color) ? b.color : '#ec4899' }));
             saveData(); renderPalette(); renderBdaysList(); renderFreiRangesList(); renderMainView();
           }
         } catch(err) { alert("Ungültige Datei."); }
@@ -1636,7 +1637,7 @@ body[data-season="silvester"]:not(.no-fx) { --accent: rgb(217,119,6); --card-bor
       if (!fr && freiData[formatDateKey(d)]) fr = [i, 'Frei'];
     }
     const lines = [];
-    if (bd) lines.push(`🎂 ${bd[1]} ${lab(bd[0])}`);
+    if (bd) lines.push(`🎂 ${bd[1]} – ${lab(bd[0])}`);
     if (ft) lines.push(`🎉 ${ft[1]} ${lab(ft[0])}`);
     if (fr) lines.push(`🏖️ ${fr[1]} ${lab(fr[0])}`);
     box.style.whiteSpace = 'pre-line';
@@ -1705,13 +1706,16 @@ body[data-season="silvester"]:not(.no-fx) { --accent: rgb(217,119,6); --card-bor
     const yearVal = parseInt(document.getElementById('bdayYear').value);
     const year = !isNaN(yearVal) && yearVal > 1900 ? yearVal : null;
     const color = document.getElementById('bdayColor').value;
+    const own = document.getElementById('bdayOwn').checked;
 
-    if (!name || isNaN(day) || day < 1 || day > [31,29,31,30,31,30,31,31,30,31,30,31][month - 1]) return alert("Bitte gültigen Namen und ein Datum eingeben, das es gibt.");
+    if ((!name && !own) || isNaN(day) || day < 1 || day > [31,29,31,30,31,30,31,31,30,31,30,31][month - 1]) return alert("Bitte gültigen Namen und ein Datum eingeben, das es gibt.");
 
     if (editingBdayIndex !== null) {
-      birthDays[editingBdayIndex] = { name, day, month, year, color };
+      if (own) birthDays.forEach(x => { x.own = false; });
+      birthDays[editingBdayIndex] = { name: name || 'Ich', day, month, year, color, own };
     } else {
-      birthDays.push({ name, day, month, year, color });
+      if (own) birthDays.forEach(x => { x.own = false; });
+      birthDays.push({ name: name || 'Ich', day, month, year, color, own });
     }
 
     saveData(); 
@@ -1726,7 +1730,7 @@ body[data-season="silvester"]:not(.no-fx) { --accent: rgb(217,119,6); --card-bor
 
     editingBdayIndex = idx;
     document.getElementById('bdayFormTitle').textContent = "✏️ Geburtstag bearbeiten";
-    document.getElementById('bdayName').value = b.name;
+    document.getElementById('bdayName').value = b.name; document.getElementById('bdayOwn').checked = !!b.own;
     document.getElementById('bdayDay').value = b.day;
     document.getElementById('bdayMonth').value = b.month;
     document.getElementById('bdayYear').value = b.year || '';
@@ -1739,7 +1743,7 @@ body[data-season="silvester"]:not(.no-fx) { --accent: rgb(217,119,6); --card-bor
   function resetBdayForm() {
     editingBdayIndex = null;
     document.getElementById('bdayFormTitle').textContent = "🎂 Geburtstag eintragen";
-    document.getElementById('bdayName').value = ''; 
+    document.getElementById('bdayName').value = ''; document.getElementById('bdayOwn').checked = false; 
     document.getElementById('bdayDay').value = '';
     document.getElementById('bdayYear').value = '';
     document.getElementById('bdayColor').value = '#ec4899'; syncBdayBtn();
@@ -1770,10 +1774,10 @@ body[data-season="silvester"]:not(.no-fx) { --accent: rgb(217,119,6); --card-bor
         ageStr = `unbekannt`;
       }
 
-      const label = `${esc(b.name)} (${ageStr}) – ${fullDateStr}`;
+      const label = `${esc(b.name)}${b.own ? ' (Du)' : ''} (${ageStr}) – ${fullDateStr}`;
 
       item.innerHTML = `
-        <span>🎂 ${label}</span>
+        <span>${b.own ? '🥳' : '🎂'} ${label}</span>
         <div style="display:flex; gap:6px; align-items:center;">
           <span style="cursor:pointer; font-size:0.8rem;" onclick="editBday(${idx})" title="Bearbeiten">✏️</span>
           <span style="cursor:pointer; color:#ef4444; font-weight:bold;" onclick="removeBday(${idx})" title="Löschen">×</span>
